@@ -222,7 +222,7 @@ def _transfer_catalog() -> tuple[FootballShopCard, ...]:
     cards: list[FootballShopCard] = []
     for position in FootballPosition:
         for player_type in PLAYER_TYPES_BY_POSITION[position]:
-            if player_type.partner_position is not None:
+            if player_type.specialist:
                 cards.append(_transfer_card(FootballTransfer(
                     position, FootballTransferTier.RARE, player_type.type_id,
                 )))

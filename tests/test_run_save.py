@@ -954,3 +954,27 @@ def test_version_3_migration_avoids_the_human_team_name() -> None:
         bad = copy.deepcopy(payload)
         bad["run"]["playoffs"]["teams"][3] = "Local AI"
         migrate_payload(bad, 3)
+
+
+@pytest.mark.parametrize("name", ("pre_22b_mid_draft", "pre_22b_mid_match"))
+def test_saves_from_before_partners_were_removed_load_and_continue(name: str) -> None:
+    """Real payloads written before plan step 22B (partners): player types are saved by
+    ID only, so they load unchanged at the same schema version and play on."""
+    import gzip
+
+    path = Path(__file__).parent / "fixtures" / f"{name}_payload.json.gz"
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        data = json.load(handle)
+    assert "partner" not in json.dumps(data).lower()
+    assert migrate_payload(copy.deepcopy(data), CURRENT_SCHEMA_VERSION) == data
+    controller = FootballGameController.from_save_data(copy.deepcopy(data))
+    assert controller.to_save_data() == data
+    expected = FootballRunPhase.PLAYER_DRAFT if name.endswith("draft") else FootballRunPhase.MATCH
+    assert controller.state.phase is expected
+    before = controller.to_save_data()
+    rng = random.Random(1)
+    for _ in range(60):
+        if not step(controller, rng):
+            break
+    assert controller.to_save_data() != before  # it played on
+    _round_trip(controller)

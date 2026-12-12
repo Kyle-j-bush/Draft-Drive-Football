@@ -4,12 +4,10 @@ kit (docs/mockups/retro/draft_pool_8bit_mockup.png).
 The header matches coach selection. The sidebar lists the staff and every pick in draft
 order: an open pick shows its position, UP NEXT or PICKING NOW, the coach pips, and the
 coach bonus; a drafted one shows a position tag and the player's name, then coached
-power and the partner link, with the bonus on the right. The selected card's partner
-position lights up cyan with PARTNER. Each candidate card shows the name and position
-tag in its title strip, a portrait (Heisman pose while selected), the stat box (power
-base to coached with the coach tag, then volatility and stamina bars), the
-partnership with a callout for an already-drafted partner, and the perk: its name with
-partner and limit tags, its card line, and its full rules.
+power, with the bonus on the right. Each candidate card shows the
+name and position tag in its title strip, a portrait (Heisman pose while selected), the
+stat box (power base to coached with the coach tag, then volatility and stamina bars),
+and the perk: its name with its limit tag, its card line, and its full rules.
 """
 
 from collections.abc import Callable
@@ -38,15 +36,12 @@ from src.ui.style import (
     MATCH_INK,
     MATCH_MUTED,
     MATCH_PANEL,
-    MATCH_PANEL_DEEP,
     MATCH_TEXT,
     MODIFIER_NEGATIVE,
     MODIFIER_NEUTRAL,
     MODIFIER_POSITIVE,
-    RADIUS_6,
     RADIUS_9,
     STROKE_1,
-    STROKE_2,
     TEXT_10,
     TEXT_11,
     TEXT_12,
@@ -76,7 +71,6 @@ from src.ui.football_ui_kit import (
     draw_screen_header,
     draw_title_panel,
     fit_wrapped,
-    mix,
     narrow_font,
     plain_font,
     night_field,
@@ -84,14 +78,10 @@ from src.ui.football_ui_kit import (
 )
 from src.ui.player_art import draw_draft_player
 from src.ui.stat_icons import stat_icon
-from src.ui.text import wrap_text_lines
 from src.ui.theme import Theme
 from src.ui.widgets import Button
 
 SIDEBAR_TITLE = "BUILD YOUR ROSTER"
-NO_PARTNER = "No partner"
-PARTNER_EXPLANATION = "+10% when both contribute to a play"
-PARTNER_LABEL = "PARTNER"
 PICKING_NOW = "PICKING NOW"
 UP_NEXT = "UP NEXT"
 
@@ -119,9 +109,7 @@ _PORTRAIT_TOP = 42
 _PORTRAIT_HEIGHT = 112
 _STATS_TOP = 162
 _STATS_HEIGHT = 92
-_PARTNER_TOP = 262
-_CALLOUT_STEP = 17  # a two-line partner callout
-_PERK_TOP = 342
+_PERK_TOP = 262
 _PERK_SIZES = (TEXT_14, TEXT_13, TEXT_12, TEXT_11)
 _BUTTON_HEIGHT = 48
 # Bars: volatility runs 0-20%, stamina 0-100%.
@@ -161,8 +149,6 @@ class TrackerRow:
     status: str  # "drafted", "current", or "up_next"
     name: str | None = None
     power: str | None = None  # coached power, e.g. "55"
-    partner: str | None = None  # the partner's short position ("CB"), None for basic players
-    partner_drafted: bool = False
 
 
 def tracker_row(builder: FootballTeamBuilderState, position: FootballPosition) -> TrackerRow:
@@ -171,31 +157,10 @@ def tracker_row(builder: FootballTeamBuilderState, position: FootballPosition) -
     if drafted is None:
         status = "current" if position is builder.required_position else "up_next"
         return TrackerRow(position, modifier, modifier_text(modifier), status)
-    partner = _player_type(drafted).partner_position
     return TrackerRow(
         position, modifier, modifier_text(modifier), "drafted", drafted.name,
         power_text(draft_coached_power(builder, drafted)),
-        short_position(partner) if partner is not None else None,
-        partner is not None and partner in builder.selected_players,
     )
-
-
-def tracker_partner_text(row: TrackerRow) -> str:
-    """A drafted row's partner link: 'CB' after the check once drafted, else 'Partner CB'."""
-    if row.partner is None:
-        return NO_PARTNER
-    return row.partner if row.partner_drafted else f"Partner {row.partner}"
-
-
-def partner_callout(builder: FootballTeamBuilderState, player: FootballPlayer) -> tuple[str, bool] | None:
-    """The card's partner line: ('Pairs with X (WR)', True), ('WR pick still to come', False), or None."""
-    partner = _player_type(player).partner_position
-    if partner is None:
-        return None
-    drafted = builder.selected_players.get(partner)
-    if drafted is None:
-        return f"{_partner_label(partner)} pick still to come", False
-    return f"Pairs with {drafted.name} ({_partner_label(partner)})", True
 
 
 def pair_card_rects(count: int) -> list[pygame.Rect]:
@@ -232,21 +197,6 @@ def draft_button_rect(card: pygame.Rect) -> pygame.Rect:
 def short_position(position: FootballPosition) -> str:
     """The short position name of tags and links ('QB', 'OL', 'SAF')."""
     return COACH_POSITION_LABELS[position]
-
-
-def _partner_label(position: FootballPosition) -> str:
-    """The partner position as the partnership line spells it ('WR', 'O-line')."""
-    return _draft_position_label(position)
-
-
-_CHECK_WIDTH = 10
-
-
-def _draw_check(surface: pygame.Surface, left: int, centery: int, color: pygame.Color) -> int:
-    """A small check mark; returns its right edge."""
-    pygame.draw.lines(surface, color, False,
-                      ((left, centery), (left + 3, centery + 3), (left + 9, centery - 4)), STROKE_2)
-    return left + _CHECK_WIDTH
 
 
 def _draw_arrow(surface: pygame.Surface, left: int, centery: int, color: pygame.Color) -> int:
@@ -312,9 +262,6 @@ class FootballPlayerDraftView:
         self.player_inspection.card_rects = [hit_rect(card) for card in places]
         active = self.player_inspection.active_index(self.focus_index)
         cards = [raised(card, index == active) for index, card in enumerate(places)]
-        self.player_inspection.partner_row = None
-        if active is not None and 0 <= active < len(offers):
-            self.player_inspection.partner_row = _player_type(offers[active].player).partner_position
         self._draw_sidebar(surface, builder)
 
         # One perk text size for all three cards, so the row reads evenly.
@@ -385,7 +332,6 @@ class FootballPlayerDraftView:
         info = tracker_row(builder, position)
         drafted = info.status == "drafted"
         current = info.status == "current"
-        partner_lit = position is self.player_inspection.partner_row
         pygame.draw.rect(surface, INK, row)
         if current:
             pygame.draw.rect(surface, YELLOW, row.inflate(-2 * pixel.DOT, -2 * pixel.DOT))
@@ -394,54 +340,30 @@ class FootballPlayerDraftView:
         else:
             pygame.draw.rect(surface, MATCH_PANEL if drafted else PANEL_LO,
                              row.inflate(-2 * pixel.DOT, -2 * pixel.DOT))
-        if partner_lit:
-            pixel.rect(surface, CYAN, row, pixel.DOT)
-            pygame.draw.rect(surface, CYAN, (row.left + 2, row.top + 2, 4, row.height - 4))
 
         font = plain_font(TEXT_18)
         text = pygame.Rect(row.left + _ROW_PAD, row.top, row.width - 2 * _ROW_PAD, row.height)
         line1 = row.top + _LINE1
         line2 = row.top + _LINE2
         # The coach bonus on the right of the second line.
-        chip = blit_text(surface, font, info.chip, modifier_color(info.modifier), text,
-                         topright=(text.right, line2))
+        blit_text(surface, font, info.chip, modifier_color(info.modifier), text,
+                  topright=(text.right, line2))
         if not drafted:
             blit_text(surface, font, _POSITION_LABELS[position], MATCH_TEXT if current else MATCH_MUTED, text,
                       topleft=(text.left, line1))
             steps = min(4, round(abs(info.modifier) / 0.05))  # one pip per 5%, as on coach pick
             pixel.pips(surface, (text.right - 46, line1 + 4), steps, 4, modifier_color(info.modifier))
-            if partner_lit:
-                self._draw_partner_mark(surface, text, line2)
-            else:
-                blit_text(surface, font, PICKING_NOW if current else UP_NEXT,
-                          YELLOW if current else MATCH_MUTED, text, topleft=(text.left, line2))
+            blit_text(surface, font, PICKING_NOW if current else UP_NEXT,
+                      YELLOW if current else MATCH_MUTED, text, topleft=(text.left, line2))
             return
-        tag = _position_tag(surface, text.left - 2, line1 + 9, short_position(position), text,
-                            fill=CYAN if partner_lit else PANEL_LO, ink=MATCH_INK if partner_lit else MATCH_TEXT)
+        tag = _position_tag(surface, text.left - 2, line1 + 9, short_position(position), text)
         small = narrow_font()
         name_left = tag.right + 8
         blit_text(surface, *fitted(small, info.name, text.right - name_left), MATCH_TEXT, text,
                   midleft=(name_left, tag.centery))
         middle = line2 + 9
-        power = blit_text(surface, small, f"PWR {info.power}", modifier_color(info.modifier), text,
-                          midleft=(text.left, middle))
-        x = power.right + 10
-        room = chip.left - 6
-        if partner_lit:
-            # The selected card's partner: PARTNER in place of this row's own link.
-            link = pixel.draw_icon(surface, "link", midleft=(x, middle))
-            blit_text(surface, small, PARTNER_LABEL, CYAN, text, midleft=(link.right + 4, middle))
-            return
-        if info.partner is not None and info.partner_drafted:
-            x = _draw_check(surface, x, middle, MATCH_GOOD) + 4
-        blit_text(surface, *fitted(small, tracker_partner_text(info), room - x),
-                  MATCH_TEXT if info.partner_drafted else MATCH_MUTED, text, midleft=(x, middle))
-
-    @staticmethod
-    def _draw_partner_mark(surface: pygame.Surface, text: pygame.Rect, top: int) -> None:
-        link = pixel.draw_icon(surface, "link", topleft=(text.left, top + 2))
-        blit_text(surface, plain_font(TEXT_18), PARTNER_LABEL, CYAN, text,
-                  topleft=(link.right + 6, top))
+        blit_text(surface, small, f"PWR {info.power}", modifier_color(info.modifier), text,
+                  midleft=(text.left, middle))
 
     # -- candidate cards -----------------------------------------------------------
 
@@ -469,7 +391,6 @@ class FootballPlayerDraftView:
 
         self._draw_stats(surface, pygame.Rect(inner.left, rect.top + _STATS_TOP, inner.width, _STATS_HEIGHT),
                          candidate.player, builder)
-        self._draw_partnership(surface, partner_box(rect), candidate.player, builder)
         self._draw_perk(surface, _perk_box(rect), _player_type(candidate.player))
 
     def _draw_stats(self, surface: pygame.Surface, box: pygame.Rect, player: FootballPlayer,
@@ -493,39 +414,6 @@ class FootballPlayerDraftView:
         for (value, full, color), bar, (text, rect) in zip(layout.bar_values, layout.bars, layout.values):
             pixel.stat_bar(surface, bar, min(1.0, value / full), color)
             blit_text(surface, font, text, MATCH_TEXT, box, topleft=rect.topleft)
-
-    def _draw_partnership(self, surface: pygame.Surface, box: pygame.Rect, player: FootballPlayer,
-                          builder: FootballTeamBuilderState) -> None:
-        partner = _player_type(player).partner_position
-        heading = plain_font(TEXT_18)
-        link = pixel.draw_icon(surface, "link", topleft=(box.left, box.top + 2))
-        if partner is None:
-            blit_text(surface, heading, NO_PARTNER, MATCH_MUTED, box, topleft=(link.right + 6, box.top))
-            return
-        label = blit_text(surface, heading, PARTNER_LABEL, CYAN, box, topleft=(link.right + 6, box.top))
-        blit_text(surface, heading, _partner_label(partner), MATCH_TEXT, box, topleft=(label.right + 4, box.top))
-        small = narrow_font()
-        blit_text(surface, small, PARTNER_EXPLANATION, MATCH_MUTED, box, topleft=(box.left, box.top + 20))
-        callout = pygame.Rect(box.left, box.top + 41, box.width, 22)
-        text, linked = partner_callout(builder, player)
-        if not linked:
-            blit_text(surface, *fitted(small, text, callout.width), MATCH_MUTED, box,
-                      midleft=(callout.left, callout.centery))
-            return
-        text_left = callout.left + 8 + _CHECK_WIDTH + 6
-        lines = [text]
-        if small.size(text)[0] > callout.right - 8 - text_left:
-            # Two lines, in a taller box that starts higher (the perk box stays put).
-            lines = list(wrap_text_lines(text, small, callout.right - 8 - text_left))
-            callout = pygame.Rect(box.left, box.bottom - 4 - len(lines) * _CALLOUT_STEP,
-                                  box.width, 4 + len(lines) * _CALLOUT_STEP)
-        pixel.rect(surface, mix(MATCH_PANEL_DEEP, MATCH_GOOD, 0.12), callout, border_radius=RADIUS_6)
-        pixel.rect(surface, mix(MATCH_GOOD, MATCH_PANEL_DEEP, 0.5), callout, STROKE_1, border_radius=RADIUS_6)
-        _draw_check(surface, callout.left + 8, callout.centery, MATCH_GOOD)
-        first = callout.centery - (len(lines) - 1) * _CALLOUT_STEP / 2
-        for index, line in enumerate(lines):
-            blit_text(surface, *fitted(small, line, callout.right - 8 - text_left), MATCH_TEXT, callout,
-                      midleft=(text_left, round(first + index * _CALLOUT_STEP)))
 
     def _draw_perk(self, surface: pygame.Surface, box: pygame.Rect, player_type) -> None:
         pixel.inset(surface, box)
@@ -636,12 +524,6 @@ def stat_box_layout(box: pygame.Rect, player: FootballPlayer, builder: FootballT
     )
 
 
-def partner_box(card: pygame.Rect) -> pygame.Rect:
-    """The partnership block of a card (as drawn)."""
-    inner = card.inflate(-2 * _INSET, 0)
-    return pygame.Rect(inner.left, card.top + _PARTNER_TOP, inner.width, _PERK_TOP - _PARTNER_TOP - 4)
-
-
 _PERK_TAG_SPACE = 24
 
 
@@ -656,12 +538,12 @@ _HEADING_TAG_ROW = 18  # height of the stacked tag row
 
 
 def _perk_heading_tags(perk, status: str | None) -> list[str]:
-    from src.ui.football_player_perks import limit_label, partner_tag
+    from src.ui.football_player_perks import limit_label
 
     limit = limit_label(perk)
     if limit and status:
         limit = f"{limit} {status}"
-    return [text for text in (partner_tag(perk), limit) if text]
+    return [limit] if limit else []
 
 
 def perk_heading_layout(perk, status: str | None, width: int) -> tuple[int, bool]:
@@ -695,7 +577,7 @@ def perk_heading_extra(perk, status: str | None, width: int) -> int:
 
 def draw_perk_heading(surface: pygame.Surface, row: pygame.Rect, perk, status: str | None = None,
                       *, color=MATCH_TEXT) -> int:
-    """The perk name with its partner ('WITH WR') and limit ('1/DRIVE') tags.
+    """The perk name with its limit tag ('1/DRIVE').
 
     In a match, ``status`` (READY, USED, ARMED, or IDLE) joins the limit tag.
     Returns the bottom of the heading, which is below ``row`` when the tags
@@ -730,13 +612,11 @@ def draw_perk_heading(surface: pygame.Surface, row: pygame.Rect, perk, status: s
 
 
 def _draw_perk_tag(surface: pygame.Surface, tag: pygame.Rect, text: str, font) -> None:
-    partner = text.startswith("WITH ")
     ready = text.endswith(("READY", "ARMED"))
-    color = MATCH_GOOD if partner or ready else MATCH_MUTED
+    color = MATCH_GOOD if ready else MATCH_MUTED
     pixel.rect(surface, MATCH_PANEL, tag, border_radius=RADIUS_9)
     pixel.rect(surface, color, tag, STROKE_1, border_radius=RADIUS_9)
-    blit_text(surface, font, text, MATCH_GOOD if partner or ready else MATCH_MUTED, tag,
-              center=tag.center)
+    blit_text(surface, font, text, color, tag, center=tag.center)
 
 
 def _perk_text_rect_in(box: pygame.Rect, perk=None) -> pygame.Rect:

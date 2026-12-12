@@ -28,8 +28,7 @@ saved (no format bump).
 * Stamina sets what each lost bar costs: power kept = 1 − bars lost × 0.5 × (1 −
   effective stamina), at least 10% (`power_kept`). A 50-stamina player keeps 75 / 50
   / 25% at 3 / 2 / 1 bars.
-* Power is (base + flat perk power) × power kept, before partnership and coach
-  modifiers, stop multipliers, and coach-upgrade power multipliers.
+* Power is (base + flat perk power) × power kept, before coach modifiers, stop multipliers, and coach-upgrade power multipliers.
   `calculate_matchup_power` takes `offense_energy` / `defense_energy` in bars;
   missing means fresh.
 * The coach stamina upgrades raise effective stamina (capped at 1.0).

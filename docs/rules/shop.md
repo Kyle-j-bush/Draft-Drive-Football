@@ -88,8 +88,7 @@ button; Enter, Esc, or a click outside closes it.
 
 Effect math:
 
-* Power bonuses apply after player, coach, partnership, energy, and scheme
-  calculations. Matching bonuses add and cap at +20%.
+* Power bonuses apply after player, coach, energy, and scheme calculations. Matching bonuses add and cap at +20%.
 * Volatility reductions add to a 30% cap.
 * Effective stamina bonuses (Fourth-Quarter Conditioning / Iron Lungs: "your offensive /
   defensive players lose less power when tired") add to +0.30 and cap each player's
@@ -104,7 +103,7 @@ Effect math:
 * Relative clock changes add and clamp to 0.75-1.25, rounding half-up to whole seconds
   with a one-second minimum. Incomplete passes stay 5 seconds; conversions and special
   teams keep their clock rules.
-* Depth Chart power projections exclude energy, partnership, and scheme.
+* Depth Chart power projections exclude energy and scheme.
 
 ## Landing screen
 
@@ -139,9 +138,7 @@ a tile:
 * Right, scrolling when tall (wheel, Page Up/Down, Home/End): the perk (tags, card line,
   full rules); the upgrades (the Depth Chart card back's rows); the coach bonus (the
   side's draft coach and its position modifier, plus owned coach upgrades that change
-  that side's player stats); and the partner (position, its player type, ACTIVE when at
-  least one owned play or defense call puts both on the field, with the count and
-  families; otherwise NOT IN YOUR DECK).
+  that side's player stats).
 * Prev/next arrows and Left/Right step through all eight and wrap. Esc, the close button,
   or a click outside close it and return focus to that player's tile.
 * It blocks the shop like the Transfer confirm (`popup_open`).

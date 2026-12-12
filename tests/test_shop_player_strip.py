@@ -370,7 +370,7 @@ def _popup_texts(desktop, position):
     return [text for text, _r, _c in records]
 
 
-def test_popup_content_coach_partner_transfer_and_pending(tmp_path: Path) -> None:
+def test_popup_content_coach_perk_transfer_and_pending(tmp_path: Path) -> None:
     desktop = _shop_desktop(tmp_path)
     _buy(desktop, P, _upgrade(FootballPosition.QB, stat=FootballUpgradeStat.STAMINA,
                               duration=FootballUpgradeDuration.TEMPORARY))
@@ -382,9 +382,9 @@ def test_popup_content_coach_partner_transfer_and_pending(tmp_path: Path) -> Non
         coach, modifier, line, _owned = popup_module.coach_lines(state, position)
         assert coach is not None and coach.name.upper() in texts
         assert line in texts
-        heading, active, detail = popup_module.partner_line(state, position)
-        assert heading in texts
-        assert ("ACTIVE" in texts) == bool(active) and ("NOT IN YOUR DECK" in texts) == (active is False)
+        assert "PERK" in texts and "COACH BONUS" in texts
+        assert not any("partner" in text.lower() or text.startswith("WITH ") for text in texts)
+        assert "ACTIVE" not in texts and "NOT IN YOUR DECK" not in texts
         assert "TRANSFER" not in joined  # the tier line appears only for a signed Transfer
         if position is FootballPosition.QB:
             assert "NEXT MATCH" in texts
@@ -394,16 +394,3 @@ def test_popup_content_coach_partner_transfer_and_pending(tmp_path: Path) -> Non
                           and card.transfer.tier is FootballTransferTier.RARE))
     texts = _popup_texts(desktop, FootballPosition.CORNERBACKS)
     assert "RARE TRANSFER" in texts  # the TRANSFER ribbon is drawn beside it (not text-audited)
-
-
-def test_partner_count_follows_the_decks(tmp_path: Path) -> None:
-    desktop = _shop_desktop(tmp_path)
-    shop = desktop.football_controller.state.shop
-    matched, total, families = popup_module.partner_cards(
-        shop, FootballPosition.QB, FootballPosition.WR)
-    from src.engine.football_decks import OFFENSIVE_PLAY_CATALOG
-    expected = [copy for copy in shop.offensive_deck if copy.card_id in OFFENSIVE_PLAY_CATALOG
-                and {FootballPosition.QB, FootballPosition.WR}
-                <= set(OFFENSIVE_PLAY_CATALOG[copy.card_id].contributors)]
-    assert matched == len(expected) and total == len(shop.offensive_deck)
-    assert len(families) == len({OFFENSIVE_PLAY_CATALOG[c.card_id].family for c in expected})

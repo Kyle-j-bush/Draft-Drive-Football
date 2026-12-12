@@ -404,15 +404,6 @@ def perk_rules(perk: FootballPlayerPerk) -> str:
     return _WORDING[perk.kind][1](perk.values)
 
 
-def partner_tag(perk: FootballPlayerPerk) -> str | None:
-    """'WITH WR' for perks that need the partner position on the play or scheme."""
-    if not perk.partner_required:
-        return None
-    partner = PLAYER_TYPES_BY_PERK[perk.kind].partner_position
-    assert partner is not None
-    return f"WITH {POSITION_SHORT[partner]}"
-
-
 def limit_label(perk: FootballPlayerPerk) -> str | None:
     """'1/DRIVE', '1/HALF', '1/GAME', or 'CHARGE' for limited perks."""
     return _LIMIT_LABELS.get(perk.limit)

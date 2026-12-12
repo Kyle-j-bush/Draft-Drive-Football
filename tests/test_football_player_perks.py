@@ -1,4 +1,4 @@
-"""Every specialist perk: trigger, limit, exact effect, caps, partner rule, both teams."""
+"""Every specialist perk: trigger, limit, exact effect, caps, both teams (no partner rule)."""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ def test_motion_jump_adds_eight_wr_power_on_the_first_wr_play_of_each_drive(offe
     sim = simulator((K.MOTION_JUMP,) if offense is A else (), (K.MOTION_JUMP,) if offense is B else (),
                     offense=offense, scheme="deep_pass")
     with_perk, without = _estimate(sim, "pa_pass"), _no_perk_estimate(sim, "pa_pass")
-    # Screen: O-line + WR; the WR's partner is the RB, so no partnership bonus here.
+    # PA: O-line + WR; the flat bump is all that changes (no partnership bonus).
     assert with_perk.matchup.offense - without.matchup.offense == pytest.approx(8.0)
     assert [(a.kind, a.team) for a in with_perk.player_perks] == [(K.MOTION_JUMP, offense)]
     # Runs have no WR: no bump and the use is not spent.
@@ -87,9 +87,9 @@ def test_pocket_presence_starts_on_the_fifth_snap_of_a_drive() -> None:
         snap(sim, "read_option", yards=11)
     estimate = _estimate(sim, "read_option")
     assert [(a.kind, a.value) for a in estimate.player_perks] == [(K.POCKET_PRESENCE, 5.0)]
-    # Medium: QB + O-line; the Pocket Anchor's partner is the O-line (+10%).
+    # Option: QB + O-line; only the flat bump after energy (no partnership bonus).
     assert estimate.matchup.offense - _no_perk_estimate(sim, "read_option").matchup.offense == pytest.approx(
-        5.0 * 1.1 * _energy_left(sim, A, FootballPosition.QB), rel=1e-6
+        5.0 * _energy_left(sim, A, FootballPosition.QB), rel=1e-6
     )
     assert not _estimate(sim, "rb_run").player_perks  # no QB on a run
 
@@ -101,8 +101,8 @@ def test_pull_lead_on_short_yardage_money_downs(down, to_go, fires) -> None:
     estimate = _estimate(sim, "rb_run")
     assert bool(estimate.player_perks) is fires
     if fires:
-        # Run: O-line + RB, and the Pull Guard's partner is the RB (+10%).
-        assert estimate.matchup.offense - _no_perk_estimate(sim, "rb_run").matchup.offense == pytest.approx(11.0)
+        # Run: O-line + RB; just the flat +10 (no partnership bonus).
+        assert estimate.matchup.offense - _no_perk_estimate(sim, "rb_run").matchup.offense == pytest.approx(10.0)
     assert not _estimate(sim, "deep_pass").player_perks  # no O-line on a Deep pass
 
 
@@ -112,7 +112,7 @@ def test_edge_set_wins_the_first_rival_snap_only_when_the_dline_contributes() ->
     assert [(a.kind, a.team) for a in estimate.player_perks] == [(K.EDGE_SET, B)]
     # The rival's counter multiplier (x1.12) applies after the flat bump.
     assert estimate.matchup.defense - _no_perk_estimate(sim, "rb_run").matchup.defense == pytest.approx(
-        8.0 * 1.1 * 1.12
+        8.0 * 1.12
     )
     snap(sim, "rb_run", yards=2)
     assert not _estimate(sim, "rb_run").player_perks
@@ -148,7 +148,7 @@ def test_nickel_lock_on_third_down(down, fires) -> None:
 def test_downhill_fill_powers_safeties_against_runs_in_safety_schemes() -> None:
     sim = simulator((), (K.DOWNHILL_FILL,), scheme="pa_pass")
     estimate = _estimate(sim, "rb_run")
-    assert estimate.matchup.defense - _no_perk_estimate(sim, "rb_run").matchup.defense == pytest.approx(11.0)
+    assert estimate.matchup.defense - _no_perk_estimate(sim, "rb_run").matchup.defense == pytest.approx(10.0)
     assert not _estimate(sim, "screen_pass").player_perks
     assert not _estimate(simulator((), (K.DOWNHILL_FILL,), scheme="rb_run"), "rb_run").player_perks
 
@@ -1235,20 +1235,29 @@ def test_challenge_restore_keeps_a_green_dog_swap_and_spent_uses() -> None:
 # -- AI: drafting and Keep Read two-point tries ----------------------------------------------
 
 
-def test_ai_drafting_prefers_partners_and_deck_fit_but_stays_seeded_and_varied() -> None:
+def test_ai_drafting_prefers_deck_fit_but_stays_seeded_and_varied() -> None:
+    from src.engine import football_ai_draft as ai_draft
     from src.engine.football_ai import FootballAI
     from src.engine.football_ai_draft import draft_weight
     from src.engine.football_ai_settings import FootballAIDifficulty
     from src.engine.football_coaches import COACH_PAIR_OFFERS
-    from src.engine.football_player_catalog import PLAYER_TYPES_BY_ID
+    from src.engine.football_player_catalog import OFFENSIVE_POSITIONS, PLAYER_TYPES, PLAYER_TYPES_BY_ID
 
-    pair = COACH_PAIR_OFFERS[0]
-    mesh = PLAYER_TYPES_BY_ID["qb_rb_mesh_reader"]  # partners with the RB
-    rb_for_qb = PLAYER_TYPES_BY_ID["rb_qb_checkdown_back"]  # its partner is the QB
-    rb_for_wr = PLAYER_TYPES_BY_ID["rb_wr_orbit_runner"]
-    assert draft_weight(rb_for_qb, [mesh], pair) > draft_weight(rb_for_wr, [mesh], pair)
-    basic = PLAYER_TYPES_BY_ID["basic_rb"]
-    assert draft_weight(basic, [mesh], pair) < draft_weight(rb_for_wr, [mesh], pair)
+    assert not hasattr(ai_draft, "DRAFT_PARTNER_WEIGHT") and not hasattr(ai_draft, "DRAFT_MUTUAL_WEIGHT")
+    # A perk that fits the coach pair's three favored families adds the deck-fit weight;
+    # Basics stay the least likely pick.
+    for pair in COACH_PAIR_OFFERS:
+        for player_type in PLAYER_TYPES:
+            weight = draft_weight(player_type, pair)
+            if not player_type.specialist:
+                assert weight == ai_draft.DRAFT_BASIC_WEIGHT
+                continue
+            offense = player_type.position in OFFENSIVE_POSITIONS
+            fits = bool(ai_draft._perk_families(player_type) & ai_draft._coach_families(pair, offense))
+            assert weight == ai_draft.DRAFT_BASE_WEIGHT + (ai_draft.DRAFT_DECK_FIT_WEIGHT if fits else 0.0)
+    # A family-limited perk counts only where it triggers (Force & Fold: Screen calls).
+    force_fold = PLAYER_TYPES_BY_ID["cb_dline_force_corner"]
+    assert ai_draft._perk_families(force_fold) == {ai_draft.FootballCardFamily.SCREEN_PASS}
 
     for difficulty in FootballAIDifficulty:
         rosters = [FootballAI(B, difficulty, seed).generate_opponent_roster() for seed in range(40)]
@@ -1256,14 +1265,10 @@ def test_ai_drafting_prefers_partners_and_deck_fit_but_stays_seeded_and_varied()
         assert rosters == again  # seeded
         types = {tuple(p.player_type_id for p in roster.players.values()) for roster in rosters}
         assert len(types) > 30  # still varied
-        linked = sum(
-            1 for roster in rosters for player in roster.players.values()
-            if PLAYER_TYPES_BY_ID[player.player_type_id].partner_position is not None
-            and roster.players[PLAYER_TYPES_BY_ID[player.player_type_id].partner_position].player_type_id
-            and PLAYER_TYPES_BY_ID[roster.players[PLAYER_TYPES_BY_ID[player.player_type_id].partner_position].player_type_id].partner_position
-            is player.position
-        )
-        assert linked / len(rosters) > 1.0  # mutual partner pairs are common
+        players = [player for roster in rosters for player in roster.players.values()]
+        basics = sum(not PLAYER_TYPES_BY_ID[player.player_type_id].specialist for player in players)
+        # Basic is 1 of 7 types; at weight 0.6 against 1-2 it is drafted well under 1 in 7.
+        assert basics / len(players) < 1 / 7
 
 
 def test_ai_goes_for_two_with_keep_read_and_a_toss_run_card() -> None:
@@ -1332,3 +1337,75 @@ def test_card_perks_work_for_either_team(offense, kind, owner_is_offense, play, 
     state = snap(sim, play, yards=yards, randoms=randoms)
     assert fired(last_play(state), kind, owner)
     assert check(hand_of(before_state), hand_of(state), offense)
+
+
+# -- plan step 22B: the 19 perks that once named a partner are always on ---------------
+
+# The first seed whose all-Basic game fires the perk (seeds_first style; each game is cheap).
+FORMER_PARTNER_PERK_SEEDS = {
+    K.MESH_READ: 0, K.SHOT_SETUP: 0, K.CHECKDOWN: 0, K.KEEP_READ: 0, K.ORBIT_BREAKAWAY: 4,
+    K.OUTLET_REPEAT: 0, K.DOWNHILL: 0, K.FALL_FORWARD: 7, K.CONTESTED_CATCH: 0,
+    K.MOVE_THE_STICKS: 0, K.RELEASE_READ: 0, K.PASS_PRO: 4, K.TEMPO_READ: 0,
+    K.FOUR_MINUTE_DRILL: 0, K.SCREEN_WALL: 0, K.HOLD_THE_FRONT: 0, K.FORCE_AND_FOLD: 2,
+    K.DEEP_LOCK: 0, K.SAFETY_BLITZ: 6,
+}
+# Their values after step 22B (the measured fire rates did not change; see FUTURE_WORK.md).
+FORMER_PARTNER_PERK_VALUES = {
+    K.MESH_READ: {"cards": 1, "yards": 4}, K.SHOT_SETUP: {"incompletion": -0.12},
+    K.CHECKDOWN: {"yards": 2}, K.KEEP_READ: {}, K.ORBIT_BREAKAWAY: {"chance": 0.25, "yards": 8},
+    K.OUTLET_REPEAT: {}, K.DOWNHILL: {"yards": 1, "run_yards": 2}, K.FALL_FORWARD: {"yards": 1},
+    K.CONTESTED_CATCH: {}, K.MOVE_THE_STICKS: {"yards": 2}, K.RELEASE_READ: {"yards": 8},
+    K.PASS_PRO: {}, K.TEMPO_READ: {"cards": 1}, K.FOUR_MINUTE_DRILL: {"seconds": 10},
+    K.SCREEN_WALL: {"power": 8}, K.HOLD_THE_FRONT: {}, K.FORCE_AND_FOLD: {},
+    K.DEEP_LOCK: {"cap": 8}, K.SAFETY_BLITZ: {"incompletion": 0.10, "yards": 2},
+}
+_OLD_PARTNER = {  # the position each perk's owner used to partner with
+    K.MESH_READ: "RB", K.SHOT_SETUP: "WR", K.CHECKDOWN: "QB", K.KEEP_READ: "QB",
+    K.ORBIT_BREAKAWAY: "WR", K.OUTLET_REPEAT: "WR", K.DOWNHILL: "O_LINE", K.FALL_FORWARD: "O_LINE",
+    K.CONTESTED_CATCH: "QB", K.MOVE_THE_STICKS: "RB", K.RELEASE_READ: "O_LINE", K.PASS_PRO: "QB",
+    K.TEMPO_READ: "QB", K.FOUR_MINUTE_DRILL: "RB", K.SCREEN_WALL: "WR", K.HOLD_THE_FRONT: "LINEBACKERS",
+    K.FORCE_AND_FOLD: "D_LINE", K.DEEP_LOCK: "SAFETIES", K.SAFETY_BLITZ: "D_LINE",
+}
+
+
+def test_former_partner_perks_keep_their_values_and_limits() -> None:
+    from src.engine.football_player_catalog import player_perk
+
+    assert set(FORMER_PARTNER_PERK_VALUES) == set(FORMER_PARTNER_PERK_SEEDS) == set(_OLD_PARTNER)
+    assert len(FORMER_PARTNER_PERK_VALUES) == 19
+    for kind, values in FORMER_PARTNER_PERK_VALUES.items():
+        assert dict(player_perk(kind).values) == pytest.approx(values), kind
+
+
+@pytest.mark.parametrize("kind", tuple(FORMER_PARTNER_PERK_SEEDS), ids=lambda kind: kind.value)
+def test_former_partner_perk_fires_with_its_old_partner_a_basic(kind) -> None:
+    """A whole AI-vs-AI game where the owner's teammates are all Basic players (so its
+    old partner is not there): the perk still fires for its owner."""
+    import sys
+    from pathlib import Path
+
+    from src.engine.football_ai import FootballAI
+    from src.engine.football_ai_settings import FootballAIDifficulty
+    from src.engine.football_decks import starting_defensive_deck, starting_offensive_deck
+    from src.engine.football_player_catalog import player_type_for_id
+    from tests.perk_helpers import roster
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from measure_football_balance import _new_match, _play_out
+
+    seed = FORMER_PARTNER_PERK_SEEDS[kind]
+    home = roster("Home", kind)
+    partner = home.players[FootballPosition[_OLD_PARTNER[kind]]]
+    assert not player_type_for_id(partner.player_type_id).specialist  # the old partner is absent
+    state = _new_match(
+        home, roster("Away"), seed,
+        a_decks=(starting_offensive_deck("a"), starting_defensive_deck("a")),
+        b_decks=(starting_offensive_deck("b"), starting_defensive_deck("b")),
+    )
+    ais = (FootballAI(A, FootballAIDifficulty.STANDARD, seed),
+           FootballAI(B, FootballAIDifficulty.STANDARD, seed + 100))
+    final = _play_out(state, ais)
+    assert any(
+        activation.kind is kind and activation.team is A and not activation.applied
+        for event in final.match_events for activation in event.perk_activations
+    )

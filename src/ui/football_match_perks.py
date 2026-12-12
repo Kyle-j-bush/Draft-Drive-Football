@@ -202,11 +202,11 @@ def tray_status_text(item: TrayPerk) -> str:
 
 
 def tray_tooltip_lines(item: TrayPerk) -> tuple[str, str, str]:
-    """(perk name, 'QB · WITH RB · 1/DRIVE · READY', card line), all from the wording module."""
-    from src.ui.football_player_perks import limit_label, partner_tag, perk_card_line
+    """(perk name, 'QB · 1/DRIVE · READY', card line), all from the wording module."""
+    from src.ui.football_player_perks import limit_label, perk_card_line
 
     meta = [POSITION_SHORT[item.position]] + (["TRANSFER"] if item.transfer else [])
-    meta += [text for text in (partner_tag(item.perk), limit_label(item.perk)) if text]
+    meta += [text for text in (limit_label(item.perk),) if text]
     meta.append(tray_status_text(item))
     return item.perk.name.upper(), " · ".join(meta), perk_card_line(item.perk)
 
@@ -235,9 +235,9 @@ PERK_POPUP_CLOSE = "[ESC] CLOSE"
 
 def draw_perk_popup(surface: pygame.Surface, item: TrayPerk, match: FootballMatchState,
                     topleft: tuple[int, int], side: FootballTeamSide = FootballTeamSide.TEAM_A) -> pygame.Rect:
-    """The full rules, partner, limit, and status, drawn like a Depth Chart card back."""
+    """The full rules, limit, and status, drawn like a Depth Chart card back."""
     from src.engine.football_player_catalog import player_type_for_id
-    from src.ui.football_display import _POSITION_LABELS, player_partnership_text
+    from src.ui.football_display import _POSITION_LABELS
     from src.ui.football_player_draft_view import draw_perk_heading, perk_heading_extra
     from src.ui.football_player_perks import perk_rules
     from src.ui.text import wrap_text_lines
@@ -266,19 +266,14 @@ def draw_perk_popup(surface: pygame.Surface, item: TrayPerk, match: FootballMatc
     for index, line in enumerate(lines):
         blit_text(surface, rules_font, line, MATCH_TEXT, inner,
                   topleft=(inner.left, y + index * rules_font.get_height()))
-    partner, _ = player_partnership_text(player_type)
     chip_font = plain_font(TEXT_11)
-    chips = (f"PARTNER  {partner.removeprefix('Partner: ').upper()}",
-             f"STATUS  {tray_status_text(item)}")
-    x = inner.left
-    for index, text in enumerate(chips):
-        chip = pygame.Rect(x, inner.bottom - 20, chip_font.size(text)[0] + 14, 20)
-        pixel.rect(surface, MATCH_PANEL_DEEP, chip, border_radius=RADIUS_10)
-        color = MATCH_TEXT
-        if index == 1 and item.status is not None:
-            color = STATUS_COLORS[item.status] if item.status in (READY, ARMED) else MATCH_MUTED
-        blit_text(surface, chip_font, text, color, chip.inflate(2, 2), center=chip.center)
-        x = chip.right + 6
+    text = f"STATUS  {tray_status_text(item)}"
+    chip = pygame.Rect(inner.left, inner.bottom - 20, chip_font.size(text)[0] + 14, 20)
+    pixel.rect(surface, MATCH_PANEL_DEEP, chip, border_radius=RADIUS_10)
+    color = MATCH_TEXT
+    if item.status is not None:
+        color = STATUS_COLORS[item.status] if item.status in (READY, ARMED) else MATCH_MUTED
+    blit_text(surface, chip_font, text, color, chip.inflate(2, 2), center=chip.center)
     return rect
 
 

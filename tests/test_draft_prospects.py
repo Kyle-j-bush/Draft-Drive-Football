@@ -62,7 +62,7 @@ TABLE = {
 
 
 def _basic(position: FootballPosition):
-    return next(item for item in PLAYER_TYPES_BY_POSITION[position] if item.partner_position is None)
+    return next(item for item in PLAYER_TYPES_BY_POSITION[position] if not item.specialist)
 
 
 # -- offers -----------------------------------------------------------------------------
@@ -115,7 +115,7 @@ def test_offers_are_deterministic_for_a_seed() -> None:
 def test_each_type_has_the_approved_base_stats() -> None:
     for player_type in PLAYER_TYPES:
         expected = TABLE.get(player_type.type_id, (46, 12, 45))
-        assert player_type.partner_position is not None or player_type.type_id.startswith("basic_")
+        assert player_type.specialist != player_type.type_id.startswith("basic_")
         assert (player_type.base_power, player_type.base_volatility_pct,
                 player_type.base_stamina_pct) == expected
     assert set(TABLE) | {item.type_id for item in BASIC_PLAYER_TYPES} == {
@@ -128,7 +128,7 @@ def test_today_score_is_60_and_basic_is_weakest_even_with_the_spread() -> None:
     for position, player_types in PLAYER_TYPES_BY_POSITION.items():
         best_basic = prospect_score_range(_basic(position))[1]
         for item in player_types:
-            if item.partner_position is not None:
+            if item.specialist:
                 worst = prospect_score_range(item)[0]
                 assert worst > best_basic, (item.type_id, worst, best_basic)
     # The worst roll: base minus the full spread in every stat.
@@ -292,7 +292,7 @@ def test_basic_can_be_drafted_by_keyboard_from_any_slot(tmp_path) -> None:
                 with text_audit() as records:
                     desktop.router.draw(_surface())
                 texts = [text for text, _rect, _box in records]
-                assert "No partner" in texts and "Perk: None" in texts
+                assert "Perk: None" in texts and not any("partner" in text.lower() for text in texts)
             _activate(desktop, f"DRAFT {position.value}", index=slot, keyboard=True)
             # The drafted player is exactly the card that was focused and drafted.
             assert controller.state.team_builder.selected_players[position] == offer[slot] \

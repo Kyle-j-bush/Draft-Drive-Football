@@ -20,9 +20,12 @@ The AI goes for two when it holds a Keep Read unused this half and a Toss Run ca
 
 ## Drafting
 
-A seeded weighted choice at every difficulty that favors partners of already-drafted
-players and perks fitting the coach pair's deck families (`draft_weight`). Drafts and
-rosters stay deterministic from their seeds.
+A seeded weighted choice at every difficulty (`draft_weight`): a specialist weighs 1.0,
+plus 1.0 when its perk fits one of the coach pair's three favored deck families; a Basic
+weighs 0.6. A perk whose trigger names one family (`_PERK_TRIGGER_FAMILY`, e.g. Force &
+Fold: Screen calls) fits only that family; the rest fit every family their owner plays
+in. Earlier picks do not change the weights. Drafts and rosters stay deterministic from
+their seeds.
 
 ## Building a rival (save format 9)
 

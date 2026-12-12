@@ -11,6 +11,15 @@ Wording: `src/ui/football_player_perks.py`. Specs, with their recorded decisions
 Exactly eight player positions: QB, RB, WR, O-line, D-line, linebackers,
 cornerbacks, safeties. Coach and special teams are separate from those slots.
 
+* Each player type is a specialist (it has a perk) or its position's Basic type (no
+  perk), marked by `FootballPlayerType.specialist`. That marker decides the Basic rules
+  (the draft's weakest type, the AI's Basic weight) and which types a Rare Transfer can be.
+* There are no partners (removed in plan step 22B). A contributing player's power
+  multiplier is 1 + its coach's position modifier, capped at 1.30
+  (`player_contribution_modifier`); nothing about the other contributor changes it.
+  Type IDs such as `qb_rb_mesh_reader` still name the old pairs; saves store them, so
+  they stay.
+
 ## Drafting
 
 * Each draft offer is three distinct player types drawn with equal odds from the
@@ -40,6 +49,35 @@ cornerbacks, safeties. Coach and special teams are separate from those slots.
   floor, defensive caps win); spot (offense, then the defense has the last word; each
   side at most once); clock; then cards.
 * Perk draws have no hand ceiling.
+* Every perk fires whenever its own trigger is met, whoever else is on the play. The 19
+  that used to name a partner ("WITH RB") trigger on one play or call family, which
+  already puts that position on the field, so dropping the partner changed none of their
+  firing rates (measured in plan step 22B) and none of their values:
+
+| Perk | Limit | Values |
+|---|---|---|
+| Mesh Read | 1/drive | Toss Run of 4+ yards pulls 1 Play-Action card |
+| Shot Setup | charge | next Deep Pass this half −12% incompletion |
+| Checkdown | every | RB play after an incompletion +2 yards |
+| Keep Read | 1/half | 3rd/4th-down or 2-point Toss Run: no loss or fumble |
+| Orbit Breakaway | 1/half | completed Screen: 25% chance of +8 yards |
+| Outlet Repeat | 1/drive | Screen first down keeps the card |
+| Downhill | every | Inside Run after an RB play +1 yard (+2 after a run) |
+| Fall Forward | 1/drive | Inside Run under 1 yard gains 1 |
+| Contested Catch | 1/game | failed Deep Pass rerolls the catch |
+| Move the Sticks | 1/half | Screen 2 yards or less short moves the chains |
+| Release Read | 1/drive | Play-Action of 8+ yards: rival swaps a random call |
+| Pass Pro | 1/game | first interception is incomplete instead |
+| Tempo Read | 1/drive | Option first down draws 1 |
+| Four-Minute Drill | every | leading in the 2nd half: Inside Run +10 seconds |
+| Pass Wall | 1/drive | completed Play-Action: rival D-line −8 power for the drive |
+| Hold the Front | 1/rival drive | Inside Run call ends a drive without a TD: keep it |
+| Force & Fold | every | Screen calls also stop Toss Runs |
+| Deep Lock | every | Deep calls cap rival catches at 8 yards |
+| Safety Blitz | every | 2nd/3rd-down pass vs an Option call: +10% incompletion, +2 on a catch |
+
+* Force & Fold, Deep Lock, Safety Blitz, and Hold the Front depend on the owner's own
+  defense call and stay in `scheme_keyed_defense` ([defense.md](defense.md)).
 * Every fired perk is recorded as a `FootballPerkActivation` on its event.
 * Bait & Jump's payoff and Keep Read are each limited to once per half (each overtime
   round is its own half).
@@ -75,20 +113,20 @@ Signing:
   its inspect panel describes only the player who joined.
 * Rivals sign Transfers through their simulated shopping with the same rules.
 
-Types: a Rare Transfer is a drafted specialist type with its normal perk and partner. A
+Types: a Rare Transfer is a drafted specialist type with its normal perk. A
 Very Rare one is the position's transfer-only type (never drafted) with one big-moment
 perk:
 
-| Position (partner) | Perk | Limit | Effect |
+| Position | Perk | Limit | Effect |
 |---|---|---|---|
-| QB (WR) | Short Memory | 1/game | a QB-play interception or lost fumble is erased |
-| RB (OL) | Second Gear | 1/game | a clean Toss/Inside Run of 8+ yards breaks away |
-| WR (RB) | Spectacular Grab | 1/game | a 3rd/4th-down WR incompletion, not goal-to-go, is caught for at least the line to gain |
-| OL (QB) | Push the Pile | 1/half | on 3rd/4th and 4 or less, a short Option/Inside Run or completed Play-Action is spotted at the line |
-| DL (LB) | Wrecking Ball | 1/game | the rival's first 3rd/4th-down run is a tackle for loss; Keep Read still protects |
-| LB (CB) | Film Study | 1/game | the rival's first 3rd-down snap counts as stopped whatever the call, spent even when already stopped; Silent Count skips that snap |
-| CB (S) | House Call | 1/game | the first interception is returned for a touchdown |
-| S (LB) | Angle Tackle | 1/half | a surviving rival breakaway is caught after 10 yards, at the 1 when closer |
+| QB | Short Memory | 1/game | a QB-play interception or lost fumble is erased |
+| RB | Second Gear | 1/game | a clean Toss/Inside Run of 8+ yards breaks away |
+| WR | Spectacular Grab | 1/game | a 3rd/4th-down WR incompletion, not goal-to-go, is caught for at least the line to gain |
+| OL | Push the Pile | 1/half | on 3rd/4th and 4 or less, a short Option/Inside Run or completed Play-Action is spotted at the line |
+| DL | Wrecking Ball | 1/game | the rival's first 3rd/4th-down run is a tackle for loss; Keep Read still protects |
+| LB | Film Study | 1/game | the rival's first 3rd-down snap counts as stopped whatever the call, spent even when already stopped; Silent Count skips that snap |
+| CB | House Call | 1/game | the first interception is returned for a touchdown |
+| S | Angle Tackle | 1/half | a surviving rival breakaway is caught after 10 yards, at the 1 when closer |
 
 * None depends on the defense call, so none is in `scheme_keyed_defense` and every
   callout shows. Two-point tries never trigger them.

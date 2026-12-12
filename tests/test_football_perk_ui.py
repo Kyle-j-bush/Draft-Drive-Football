@@ -377,7 +377,8 @@ def test_perk_heading_shrinks_then_stacks_without_shortening_the_name() -> None:
         bottom = draw_perk_heading(surface, row, perk, "READY")
     assert bottom > row.bottom
     texts = _texts(records)
-    assert perk.name.upper() in texts and "WITH OL" in texts and "1/DRIVE READY" in texts
+    assert perk.name.upper() in texts and "1/DRIVE READY" in texts
+    assert not any(text.startswith("WITH ") for text in texts)  # no partner tag (plan step 22B)
     for _text, rect, _container in records:
         assert rect.bottom <= bottom and rect.right <= row.right
 

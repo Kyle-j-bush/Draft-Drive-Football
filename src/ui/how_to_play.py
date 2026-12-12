@@ -76,8 +76,8 @@ SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ("Players", (
         "Power is strength. Volatility is how swingy results are; lower is steadier.",
-        "Stamina is how much power a tired player keeps. Partners get +10% when both "
-        "play a part.",
+        "Stamina is how much power a tired player keeps. Most players also carry a perk "
+        "that works on its own whenever its moment comes.",
     )),
     ("Coaches", (
         "Your offense and defense coaches boost certain positions, for example QB +20%.",

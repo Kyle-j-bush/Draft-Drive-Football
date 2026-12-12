@@ -139,7 +139,8 @@ Folders: `src/engine/` (game rules, no pygame), `src/ui/` (pygame screens),
 
 - **Saves:** [run_save.py](src/persistence/run_save.py) (`RunSaveStore`), [migrations.py](src/persistence/migrations.py) (`CURRENT_SCHEMA_VERSION`),
   [paths.py](src/persistence/paths.py), [atomic_io.py](src/persistence/atomic_io.py), [save_data.py](src/engine/save_data.py) (`UnsupportedSave`). Tests: [test_run_save.py](tests/test_run_save.py),
-  [test_run_save_desktop.py](tests/test_run_save_desktop.py), [test_persistence_paths.py](tests/test_persistence_paths.py).
+  [test_run_save_desktop.py](tests/test_run_save_desktop.py), [test_persistence_paths.py](tests/test_persistence_paths.py);
+  old real payloads in `tests/fixtures/`.
 - **Playtest log:** [playtest_log.py](src/persistence/playtest_log.py), [playtest_recorder.py](src/playtest_recorder.py), [playtest_settings.py](src/playtest_settings.py),
   [football_match_stats.py](src/engine/football_match_stats.py), [summarize_playtest_log.py](scripts/summarize_playtest_log.py). Tests: [test_playtest_log.py](tests/test_playtest_log.py).
 - **Balance:** [measure_football_balance.py](scripts/measure_football_balance.py): `--season` plays whole seasons (`--runs`,

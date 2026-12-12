@@ -373,43 +373,60 @@ def test_draft_staff_line_shows_both_coach_names(tmp_path: Path) -> None:
             assert offense.name in joined and defense.name in joined, texts
 
 
-@pytest.mark.slow
-def test_partner_callouts_are_whole_for_every_player_pair(tmp_path: Path) -> None:
+def _source_strings(path: Path) -> list[tuple[int, str]]:
+    import ast
+    import tokenize
+
+    strings = []
+    with tokenize.open(path) as source:
+        for token in tokenize.generate_tokens(source.readline):
+            if token.type == tokenize.STRING:
+                try:
+                    value = ast.literal_eval(token.string)
+                except (ValueError, SyntaxError):  # an f-string piece: keep its raw text
+                    value = token.string
+                if isinstance(value, str):
+                    strings.append((token.start[0], value))
+    return strings
+
+
+def test_no_text_says_partner_or_partnership() -> None:
+    """Partners are gone (plan step 22B): no string in the game's code, and so no
+    label, tooltip, callout, Play Log line, tip, or How to Play paragraph, says
+    "partner" or "partnership"."""
+    root = Path(__file__).resolve().parents[1] / "src"
+    found = [
+        (str(path.relative_to(root)), line, text)
+        for path in sorted(root.rglob("*.py"))
+        for line, text in _source_strings(path)
+        if "partner" in text.lower()
+    ]
+    assert found == []
+
+
+def test_no_drawn_player_text_says_partner(tmp_path: Path) -> None:
+    """Every player's draft card and tracker row, as drawn: no partner word, no "WITH X" tag."""
+    from src.engine.football_player_catalog import player_from_type
+
     desktop = _draft_desktop(tmp_path)
     state = desktop.football_controller.state
     builder = state.team_builder
     view = desktop.run_screen._player_draft_view()
-    candidate = builder.current_offer[0].player
-    card = draft_view.pair_card_rects(3)[0]
-    box = draft_view.partner_box(card)
     surface = pygame.Surface((1280, 720))
-    by_position = {}
+    others = {}
     for player_type in PLAYER_TYPES:
-        by_position.setdefault(player_type.position, []).append(player_type)
-    checked = set()
+        others.setdefault(player_type.position, player_from_type(player_type))
     for player_type in PLAYER_TYPES:
-        partner = player_type.partner_position
-        if partner is None:
-            continue
-        player = replace(candidate, position=player_type.position, player_type_id=player_type.type_id)
-        for mate in by_position[partner]:
-            if (partner, mate.name) in checked:
-                continue
-            checked.add((partner, mate.name))
-            drafted = replace(candidate, name=mate.name, position=partner, player_type_id=mate.type_id)
-            linked = replace(builder, selected_players={partner: drafted})
-            text, _ = draft_view.partner_callout(linked, player)
-            with text_audit() as records:
-                view._draw_partnership(surface, box, player, linked)
-            texts = [t for t, _drawn, _container in records]
-            for t, drawn, container in records:
-                assert "..." not in t and container.inflate(2, 2).contains(drawn), (t, drawn, container)
-                assert drawn.bottom <= card.top + draft_view._PERK_TOP, (t, drawn)
-            # No line covers another (a two-line callout keeps clear of the explanation).
-            for first, (t, drawn, _container) in enumerate(records):
-                for other, other_drawn, _ in records[first + 1:]:
-                    assert not drawn.colliderect(other_drawn), (t, other)
-            assert text in " ".join(texts), texts
+        player = player_from_type(player_type)
+        candidate = replace(builder.current_offer[0], player=player)
+        drafted = dict(others)
+        drafted[player_type.position] = player
+        changed = replace(state, team_builder=replace(
+            builder, selected_players=drafted, current_offer=(candidate,) * 3))
+        with text_audit() as records:
+            view.draw(surface, pygame.Rect(0, 0, 1280, 720), changed)
+        for text, _drawn, _container in records:
+            assert "partner" not in text.lower() and not text.startswith("WITH "), text
 
 
 # -- coach pick and player draft (plan step 19) ----------------------------------------
@@ -463,7 +480,7 @@ def test_every_coach_pair_is_whole_with_names_in_one_size(tmp_path: Path) -> Non
 
 @pytest.mark.slow
 def test_every_player_is_whole_on_cards_and_roster_rows(tmp_path: Path) -> None:
-    """Every real player name, drafted and on a card, and every partner link, whole."""
+    """Every real player name, drafted and on a card, whole."""
     from src.engine.football_player_catalog import player_from_type
 
     desktop = _draft_desktop(tmp_path)
@@ -478,36 +495,32 @@ def test_every_player_is_whole_on_cards_and_roster_rows(tmp_path: Path) -> None:
     for player_type in PLAYER_TYPES:
         player = player_from_type(player_type)
         candidate = replace(builder.current_offer[0], player=player)
-        partner = player_type.partner_position
-        for partner_drafted in (False, True):
-            # Everyone drafted but one open pick (and the partner, until it is drafted).
-            drafted = {position: other for position, other in others.items()
-                       if partner_drafted or position is not partner}
-            drafted[player_type.position] = player
-            current = next((p for p in draft_view.PLAYER_DRAFT_ORDER if p not in drafted),
-                           builder.required_position)
-            changed = replace(state, team_builder=replace(
-                builder, selected_players=drafted, required_position=current,
-                current_offer=(candidate,) * 3))
-            view.player_inspection.hover_index = 1  # the middle card selected
-            with text_audit() as records:
-                view.draw(surface, pygame.Rect(0, 0, 1280, 720), changed)
-            for text, drawn, container in records:
-                assert "..." not in text and "…" not in text, (player_type.name, text)
-                assert container.inflate(2, 2).contains(drawn), (text, drawn, container)
-            # The drafted row: the whole name, then the partner link with its short name.
-            row = draft_view.tracker_row(changed.team_builder, player_type.position)
-            row_texts = [text for text, drawn, _c in records if rows[player_type.position].contains(drawn)]
-            assert player_type.name in row_texts and draft_view.tracker_partner_text(row) in row_texts, row_texts
-            # The selected card's partner row says PARTNER, drafted or not.
-            assert view.player_inspection.partner_row is partner
-            if partner is not None:
-                assert [text for text, drawn, _c in records if rows[partner].contains(drawn)].count("PARTNER") == 1
-            # Each candidate card: the whole name in its title strip.
-            for index, card in enumerate(draft_view.pair_card_rects(3)):
-                drawn_card = draft_view.raised(card, index == 1)
-                strip = pygame.Rect(drawn_card.left, drawn_card.top, drawn_card.width, 40)
-                assert player_type.name in [text for text, drawn, _c in records if strip.contains(drawn)]
+        # The position before this player's in draft order stays open, so a
+        # pick is still to come (none when this player is the first pick).
+        order = draft_view.PLAYER_DRAFT_ORDER
+        open_pick = order[order.index(player_type.position) - 1] if player_type.position is not order[0] else None
+        drafted = {position: other for position, other in others.items() if position is not open_pick}
+        drafted[player_type.position] = player
+        current = next((p for p in draft_view.PLAYER_DRAFT_ORDER if p not in drafted),
+                       builder.required_position)
+        changed = replace(state, team_builder=replace(
+            builder, selected_players=drafted, required_position=current,
+            current_offer=(candidate,) * 3))
+        view.player_inspection.hover_index = 1  # the middle card selected
+        with text_audit() as records:
+            view.draw(surface, pygame.Rect(0, 0, 1280, 720), changed)
+        for text, drawn, container in records:
+            assert "..." not in text and "…" not in text, (player_type.name, text)
+            assert container.inflate(2, 2).contains(drawn), (text, drawn, container)
+        # The drafted row: the whole name and its coached power.
+        row = draft_view.tracker_row(changed.team_builder, player_type.position)
+        row_texts = [text for text, drawn, _c in records if rows[player_type.position].contains(drawn)]
+        assert player_type.name in row_texts and f"PWR {row.power}" in row_texts, row_texts
+        # Each candidate card: the whole name in its title strip.
+        for index, card in enumerate(draft_view.pair_card_rects(3)):
+            drawn_card = draft_view.raised(card, index == 1)
+            strip = pygame.Rect(drawn_card.left, drawn_card.top, drawn_card.width, 40)
+            assert player_type.name in [text for text, drawn, _c in records if strip.contains(drawn)]
 
 
 def test_stat_box_rows_are_even_and_nothing_touches_for_every_player() -> None:

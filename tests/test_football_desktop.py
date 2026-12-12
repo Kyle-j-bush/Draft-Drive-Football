@@ -92,7 +92,7 @@ from src.ui.football_match_scoreboard import (
     ball_spot_text, down_text, draw_scoreboard, opponent_hand_counts,
 )
 from src.ui.football_match_screen import FootballMatchScreen
-from src.ui.football_player_perks import partner_tag, perk_card_line, perk_rules
+from src.ui.football_player_perks import limit_label, perk_card_line, perk_rules
 from src.ui.football_ui_kit import match_font, plain_font, text_audit
 from src.ui.layout import LOGICAL_SIZE
 from src.ui.style import SKIN_TONES, TEXT_16, YELLOW
@@ -407,11 +407,12 @@ def test_draft_cards_show_complete_actual_catalog_data(tmp_path: Path) -> None:
                     assert perk_card_line(player_type.perk) in joined
                     words = joined.split()
                     assert " ".join(words[-len(rules.split()):]) == rules
-                    tag = partner_tag(player_type.perk)
-                    assert (tag in joined) if tag else "WITH " not in joined
+                    limit = limit_label(player_type.perk)
+                    assert limit is None or limit in joined
+                    assert "WITH " not in joined and "PARTNER" not in joined.upper()
 
 
-def test_draft_card_stats_and_partners_are_visible_without_interaction(tmp_path: Path) -> None:
+def test_draft_card_stats_and_perks_are_visible_without_interaction_with_no_partner_text(tmp_path: Path) -> None:
     desktop = _new_desktop(tmp_path)
     _start_run(desktop)
     _activate(desktop, "CHOOSE STAFF 01")
@@ -429,12 +430,9 @@ def test_draft_card_stats_and_partners_are_visible_without_interaction(tmp_path:
         card_text = [(text, drawn) for text, drawn, _ in records if rect.contains(drawn)]
         texts = [text for text, _ in card_text]
         player_type = player_type_for_id(candidate.player.player_type_id)
-        if player_type.partner_position is None:
-            assert football_player_draft_module.NO_PARTNER in texts
-        else:
-            assert "PARTNER" in texts
-            assert football_player_draft_module._draft_position_label(player_type.partner_position) in texts
-            assert football_player_draft_module.PARTNER_EXPLANATION in texts
+        assert not any("partner" in text.lower() or "+10%" in text for text in texts)
+        if player_type.perk is not None:
+            assert player_type.perk.name.upper() in texts
         assert f"{candidate.player.power:g}" in texts
         assert football_player_draft_module._draft_percentage(candidate.player.volatility) in texts
         assert football_player_draft_module._draft_percentage(candidate.player.stamina) in texts
@@ -663,22 +661,18 @@ def test_draft_progress_uses_selected_players_and_selection_actions(tmp_path: Pa
         records = _draft_texts(desktop)
         rows = football_player_draft_module.tracker_row_rects()
         displayed = [text for text, _, _ in records]
-        # The hovered card's partner row says PARTNER in place of its second line.
-        lit = screen.player_inspection.partner_row
-        lit_index = PLAYER_DRAFT_ORDER.index(lit) if lit is not None else -1
         assert displayed.count(football_player_draft_module.PICKING_NOW) == 1
-        assert displayed.count("UP NEXT") == len(PLAYER_DRAFT_ORDER) - index - 1 - (lit_index > index)
+        assert displayed.count("UP NEXT") == len(PLAYER_DRAFT_ORDER) - index - 1
+        assert not any("PARTNER" in text.upper() for text in displayed)
         for row_index, row_position in enumerate(PLAYER_DRAFT_ORDER):
             row_texts = [text for text, drawn, _ in records if rows[row_position].contains(drawn)]
-            if row_index == lit_index:
-                assert row_texts.count("PARTNER") == 1
             if row_index < index:
                 assert chosen[row_index] in row_texts
-                assert row_index == lit_index or any(text.startswith("PWR ") for text in row_texts)
+                assert any(text.startswith("PWR ") for text in row_texts)
             elif row_index == index:
                 assert football_player_draft_module.PICKING_NOW in row_texts
             else:
-                assert "UP NEXT" in row_texts or row_index == lit_index
+                assert "UP NEXT" in row_texts
         candidate = controller.state.team_builder.current_offer[1]
         appearance = screen.player_inspection.skin_tones[1]
         chosen.append(candidate.name)

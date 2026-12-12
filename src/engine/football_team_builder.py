@@ -335,13 +335,9 @@ def _candidate_for_player(player: FootballPlayer) -> FootballPlayerCandidate:
     return FootballPlayerCandidate(
         player=player,
         description=(
-            "No partner, partnership bonus, or perk."
-            if player_type.partner_position is None
-            else (
-                f"Partners with {player_type.partner_position.value}; "
-                f"+10% contribution when paired. Perk: "
-                f"{player_type.perk.name if player_type.perk is not None else 'none'}."
-            )
+            f"Perk: {player_type.perk.name}."
+            if player_type.perk is not None
+            else "Basic player: no perk."
         ),
     )
 

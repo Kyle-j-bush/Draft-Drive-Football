@@ -93,12 +93,9 @@ def _transfer_shop(*, tier=None, game_number: int = ALL_TRANSFERS_GAME, roster=N
 
 def test_eight_transfer_only_types_one_per_position_never_drafted() -> None:
     assert len(TRANSFER_PLAYER_TYPES) == 8 and set(TRANSFER_TYPES_BY_POSITION) == set(P)
-    partners = {P.QB: P.WR, P.RB: P.O_LINE, P.WR: P.RB, P.O_LINE: P.QB,
-                P.D_LINE: P.LINEBACKERS, P.LINEBACKERS: P.CORNERBACKS,
-                P.CORNERBACKS: P.SAFETIES, P.SAFETIES: P.LINEBACKERS}
     for position, player_type in TRANSFER_TYPES_BY_POSITION.items():
-        assert player_type.partner_position is partners[position]
-        assert player_type.perk.kind in VERY_RARE_PERKS and not player_type.perk.partner_required
+        assert player_type.specialist and player_type.position is position
+        assert player_type.perk.kind in VERY_RARE_PERKS
         assert PLAYER_TYPES_BY_ID[player_type.type_id] is player_type
         assert PLAYER_TYPES_BY_PERK[player_type.perk.kind] is player_type
         assert player_type not in PLAYER_TYPES_BY_POSITION[position]
@@ -173,6 +170,27 @@ def test_transfer_catalog_has_48_rare_and_8_very_rare_cards() -> None:
     assert all(card.cost == 6 and card.rarity.value == "very_rare" for card in very_rare)
     assert len({card.card_id for card in TRANSFER_CATALOG}) == 56
     assert not set(TRANSFER_CATALOG) & set(PLAYER_UPGRADE_CATALOG)
+    # Rare Transfers are exactly the drafted specialists (never a Basic); card IDs unchanged.
+    specialists = {t.type_id for t in PLAYER_TYPES_BY_ID.values()
+                   if t.specialist and t.type_id not in TRANSFER_TYPE_IDS}
+    assert {card.transfer.type_id for card in rare} == specialists
+
+
+def test_rare_transfer_needs_a_drafted_specialist_and_never_a_basic() -> None:
+    from src.engine.football_player_catalog import BASIC_PLAYER_TYPES, transfer_player_type
+
+    for basic in BASIC_PLAYER_TYPES:
+        with pytest.raises(ValueError, match="drafted specialist"):
+            transfer_player_type(basic.position, RARE, basic.type_id)
+        with pytest.raises(ValueError, match="drafted specialist"):
+            FootballPlayer(basic.name, basic.position, 60.0, 0.1, 0.5, basic.type_id, transfer=RARE)
+    for position in P:
+        for player_type in PLAYER_TYPES_BY_POSITION[position]:
+            if player_type.specialist:
+                assert transfer_player_type(position, RARE, player_type.type_id) is player_type
+        very_rare = TRANSFER_TYPES_BY_POSITION[position]
+        with pytest.raises(ValueError, match="drafted specialist"):
+            transfer_player_type(position, RARE, very_rare.type_id)
 
 
 @pytest.mark.slow
@@ -486,7 +504,7 @@ def test_popup_wording_names_the_position_and_current_type() -> None:
         question = confirm_question(position, roster.players[position])
         assert question.startswith(f"Are you sure you want to replace your {POSITION_NAMES[position]} - ")
         assert question.endswith("?")
-    basic = next(t for t in PLAYER_TYPES_BY_POSITION[P.O_LINE] if t.partner_position is None)
+    basic = next(t for t in PLAYER_TYPES_BY_POSITION[P.O_LINE] if not t.specialist)
     from src.engine.football_player_catalog import player_from_type
 
     assert confirm_question(P.O_LINE, player_from_type(basic)) == (

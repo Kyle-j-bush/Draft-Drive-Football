@@ -60,17 +60,16 @@ sample text, RISK/STAM, or pair style tags.
   panel with the full rules.
 * **Draft roster rows:** an open pick shows its position, UP NEXT or PICKING NOW, the coach
   pips, and the coach bonus. A drafted pick shows a short position tag and the player's
-  whole name, then PWR and the partner link by its short position ("✓ CB" once drafted,
-  "Partner CB" before, or "No partner"), with the bonus on the right. While a candidate is
-  selected or hovered, its partner position's row lights cyan and says PARTNER in place of
-  its second line.
+  whole name, then PWR, with the bonus on the right.
 * **Candidate cards:** the name and short position tag in the title strip, the portrait, a
-  stat box, the partnership, and the perk box. The stat box has three evenly spaced rows,
+  stat box, and the perk box, which starts right under the stat box (every perk's card
+  line and full rules fit at the largest size). The stat box has three evenly spaced rows,
   each an icon and its full word: POWER with the "+N% COACH" tag and base → coached power,
   then VOLATILITY and STAMINA with a bar as long as the box allows and the whole %
   (volatility's bar is full at 20%). Labels, tag, numbers, and bars keep clear gaps.
-* Coach and player names, partner links, perk lines, and the team name are never cut with
-  "..." (`tests/test_whole_text.py` checks every pair and every player type).
+* Coach and player names, perk lines, and the team name are never cut with "..."
+  (`tests/test_whole_text.py` checks every pair and every player type). No player-facing
+  text says "partner" or "partnership" (also checked there).
 
 ## Shop, Depth Chart, and Playbook
 
@@ -97,7 +96,7 @@ color of the family they stop, full words, no sample data).
   Locked slots are dashed with a lock and their unlock price.
 * **Depth Chart roster cards** are draft cards: name strip, portrait (the flip arrow sits
   on it; a card's back keeps it top right), the POWER / VOLATILITY / STAMINA box with
-  bars, partner, and perk. All eight share one name size; the perk text is never cut, the
+  bars, and perk. All eight share one name size; the perk text is never cut, the
   portrait gives up the room instead.
 * Every shop offer, Transfer, Depth Chart card, and shop popup is drawn whole at the
   longest real names (`tests/test_whole_text.py`).

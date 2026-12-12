@@ -425,7 +425,6 @@ class _TeamValues:
                 players = tuple(roster.players[position] for position in matchups[family][0])
                 for player in players:
                     modifier = player_contribution_modifier(
-                        player, players,
                         coach.position_modifiers[player.position] if coach is not None else 0.0,
                     )
                     weights[player.position] += count / total * modifier * multiplier

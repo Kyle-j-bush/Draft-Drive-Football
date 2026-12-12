@@ -4,7 +4,7 @@ Opened from a position tile (``football_shop_roster``). Prev/next arrows (and
 Left/Right) step through all eight players and wrap; Esc, the close button, or a
 click outside closes it. The left column shows the sprite, name, and DRAFTED ->
 NOW stats (the Depth Chart's MODIFIED values and colors); the right column the
-perk, upgrades, coach bonus, and partner, scrolling when it is too tall.
+perk, upgrades, and coach bonus, scrolling when it is too tall.
 """
 
 from __future__ import annotations
@@ -16,7 +16,6 @@ import pygame
 from src.engine.football_enums import FootballCoachUpgradeKind as K, FootballPosition
 from src.engine.football_coaches import coaches_for_assignment
 from src.engine.football_run_state import FootballGameControllerState
-from src.engine.football_decks import DEFENSIVE_SCHEME_CATALOG, OFFENSIVE_PLAY_CATALOG
 from src.engine.football_player_catalog import player_type_for_id
 from src.engine.football_team_builder import PLAYER_DRAFT_ORDER
 from src.ui import pixel
@@ -25,7 +24,7 @@ from src.ui.football_coach_perks import modifier_text
 from src.ui.football_coach_upgrade_details import coach_upgrade_short_line
 from src.ui.football_depth_chart import _comparison, player_back_rows
 from src.ui.football_player_draft_view import _draft_percentage
-from src.ui.football_player_perks import POSITION_SHORT, limit_label, partner_tag, perk_card_line, perk_rules
+from src.ui.football_player_perks import POSITION_SHORT, limit_label, perk_card_line, perk_rules
 from src.ui.football_shop_roster import format_power
 from src.ui.football_transfer_view import TIER_LABELS, draw_transfer_ribbon
 from src.ui.football_ui_kit import (
@@ -42,7 +41,6 @@ from src.ui.football_ui_kit import (
 from src.ui.style import (
     MATCH_DIM,
     MATCH_GOLD,
-    MATCH_GOOD,
     MATCH_INK,
     MATCH_MUTED,
     MATCH_PANEL,
@@ -109,27 +107,6 @@ def step_position(position: FootballPosition, direction: int) -> FootballPositio
     return order[(order.index(position) + direction) % len(order)]
 
 
-def partner_cards(shop, position: FootballPosition,
-                  partner: FootballPosition) -> tuple[int, int, list]:
-    """(owned cards that put both players on the field, owned cards on that side,
-    their families). Plays for offense, defense calls for defense; bonus cards skip."""
-    offense = position in OFFENSE_POSITIONS
-    deck = shop.offensive_deck if offense else shop.defensive_deck
-    catalog = OFFENSIVE_PLAY_CATALOG if offense else DEFENSIVE_SCHEME_CATALOG
-    total = matched = 0
-    families: list = []
-    for copy in deck:
-        definition = catalog.get(copy.card_id)
-        if definition is None:
-            continue
-        total += 1
-        if {position, partner} <= set(definition.contributors):
-            matched += 1
-            if definition.family not in families:
-                families.append(definition.family)
-    return matched, total, families
-
-
 def coach_lines(state: FootballGameControllerState, position: FootballPosition) -> tuple:
     """(coach or None, modifier, line, owned stat upgrades on that side)."""
     shop = state.shop
@@ -142,29 +119,6 @@ def coach_lines(state: FootballGameControllerState, position: FootballPosition) 
              if card.coach_upgrade_effect is not None
              and card.coach_upgrade_effect.kind in STAT_UPGRADE_KINDS[offense]]
     return coach, modifier, line, owned
-
-
-def partner_line(state: FootballGameControllerState, position: FootballPosition) -> tuple[str, bool | None, str]:
-    """(partner heading, active or None when there is no partner, detail)."""
-    shop = state.shop
-    player = shop.roster.players[position]
-    player_type = player_type_for_id(player.player_type_id) if player.player_type_id else None
-    partner = player_type.partner_position if player_type is not None else None
-    if partner is None:
-        return "NONE", None, "This player has no partner position."
-    partner_player = shop.roster.players[partner]
-    partner_type = (player_type_for_id(partner_player.player_type_id)
-                    if partner_player.player_type_id else None)
-    heading = f"{POSITION_SHORT[partner]} · {(partner_type.name if partner_type else partner_player.name).upper()}"
-    matched, total, families = partner_cards(shop, position, partner)
-    offense = position in OFFENSE_POSITIONS
-    kind = "plays" if offense else "defense calls"
-    names = ", ".join(family.label for family in families)
-    if families and not offense:
-        names = f"stops {names}" if len(families) == 1 else f"stop {names}"
-    detail = (f"+10% power when both are on a play. {matched} of your {total} {kind} pair them"
-              + (f" ({names})." if families else "."))
-    return heading, matched > 0, detail
 
 
 class PlayerPopup:
@@ -226,7 +180,7 @@ def _paragraph(surface: pygame.Surface, x: int, y: int, width: int, text: str, f
 
 def _right_column(surface: pygame.Surface, width: int, state: FootballGameControllerState,
                   position: FootballPosition, theme_primary: pygame.Color) -> int:
-    """Draw the perk, upgrades, coach bonus, and partner from y=0; returns the height."""
+    """Draw the perk, upgrades, and coach bonus from y=0; returns the height."""
     shop = state.shop
     player = shop.roster.players[position]
     player_type = player_type_for_id(player.player_type_id) if player.player_type_id else None
@@ -236,7 +190,7 @@ def _right_column(surface: pygame.Surface, width: int, state: FootballGameContro
     if perk is None:
         y = _paragraph(surface, x, y, width, "None", plain_font(TEXT_15))
     else:
-        tags = [text for text in (partner_tag(perk), limit_label(perk)) if text]
+        tags = [text for text in (limit_label(perk),) if text]
         tag_font = plain_font(TEXT_11)
         tags_width = sum(tag_font.size(tag)[0] + 18 for tag in tags)
         name_font = plain_font(TEXT_18)
@@ -256,7 +210,7 @@ def _right_column(surface: pygame.Surface, width: int, state: FootballGameContro
     y = _heading(surface, x, y + 10, width, "UPGRADES")
     rows = player_back_rows(state, position, False)
     first = rows.index(("head", "UPGRADES")) + 1
-    last = rows.index(("head", "PARTNER"))
+    last = rows.index(("head", "PERK"))
     for row in rows[first:last]:
         if row[0] == "stat":
             _kind, stat, value, label, color = row
@@ -290,22 +244,6 @@ def _right_column(surface: pygame.Surface, width: int, state: FootballGameContro
     else:
         y = _paragraph(surface, x, y, width, f"No {side} coach upgrades change this player yet.",
                        match_font(TEXT_12, False), MATCH_MUTED)
-
-    y = _heading(surface, x, y + 10, width, "PARTNER")
-    heading, active, detail = partner_line(state, position)
-    chip_font = plain_font(TEXT_11)
-    chip_text = None if active is None else ("ACTIVE" if active else "NOT IN YOUR DECK")
-    chip_width = chip_font.size(chip_text)[0] + 14 if chip_text else 0
-    head_font = plain_font(TEXT_15)
-    blit_text(surface, *fitted(head_font, heading, width - chip_width - 8), MATCH_TEXT, box,
-              topleft=(x, y))
-    if chip_text:
-        chip = pygame.Rect(0, y + 1, chip_width, 18)
-        chip.right = width
-        pixel.rect(surface, MATCH_GOOD if active else MATCH_PANEL, chip, border_radius=RADIUS_6)
-        blit_text(surface, chip_font, chip_text, MATCH_INK if active else MATCH_MUTED, chip, center=chip.center)
-    y += 22
-    y = _paragraph(surface, x, y, width, detail, match_font(TEXT_13, False), MATCH_MUTED)
     return y
 
 

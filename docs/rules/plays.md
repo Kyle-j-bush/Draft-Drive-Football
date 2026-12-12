@@ -45,8 +45,8 @@ tackle-for-loss chance, breakaway chance and gain range, and stop penalties are 
 
 ## Cards
 
-* Named cards in a family share contributors, counters, coach and partnership
-  interactions, and resolution rules. Offensive variants differ only by name and
+* Named cards in a family share contributors, counters, coach interactions, and
+  resolution rules. Offensive variants differ only by name and
   flavor, base yardage, and clock duration.
 * Every play and defense-call shop card is Common. Bonus and energy cards have
   their own rarities.

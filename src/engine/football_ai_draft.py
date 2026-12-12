@@ -1,4 +1,4 @@
-"""Seeded AI drafting: partner- and coach-aware draft weights."""
+"""Seeded AI drafting: coach- and deck-aware draft weights."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from src.engine.football_enums import (
     FOOTBALL_PLAY_MATCHUPS,
     FOOTBALL_SCHEME_MATCHUPS,
     FootballCardFamily,
+    FootballPlayerPerkKind,
     FootballPosition,
 )
 from src.engine.football_player_catalog import FootballPlayerType, player_type_offer, roll_prospect
@@ -18,9 +19,30 @@ from src.engine.football_roster import FootballCoach, FootballRoster, FootballSp
 # Draft weights for one offered player (two specialists and a basic player).
 DRAFT_BASE_WEIGHT = 1.0
 DRAFT_BASIC_WEIGHT = 0.6
-DRAFT_PARTNER_WEIGHT = 1.5  # the candidate is the partner of an already-drafted player
-DRAFT_MUTUAL_WEIGHT = 0.5  # ...and that player is the candidate's own partner too
 DRAFT_DECK_FIT_WEIGHT = 1.0  # the perk's families are among the coach's three best
+
+_F, _K = FootballCardFamily, FootballPlayerPerkKind
+# Perks whose trigger names one play or defense-call family. Every other perk is
+# treated as mattering in each family its owner contributes to.
+_PERK_TRIGGER_FAMILY = {
+    _K.MESH_READ: _F.TOSS_RUN,
+    _K.SHOT_SETUP: _F.DEEP_PASS,
+    _K.KEEP_READ: _F.TOSS_RUN,
+    _K.ORBIT_BREAKAWAY: _F.SCREEN_PASS,
+    _K.OUTLET_REPEAT: _F.SCREEN_PASS,
+    _K.DOWNHILL: _F.INSIDE_RUN,
+    _K.FALL_FORWARD: _F.INSIDE_RUN,
+    _K.CONTESTED_CATCH: _F.DEEP_PASS,
+    _K.MOVE_THE_STICKS: _F.SCREEN_PASS,
+    _K.RELEASE_READ: _F.PA_PASS,
+    _K.TEMPO_READ: _F.OPTION,
+    _K.FOUR_MINUTE_DRILL: _F.INSIDE_RUN,
+    _K.SCREEN_WALL: _F.PA_PASS,
+    _K.HOLD_THE_FRONT: _F.INSIDE_RUN,
+    _K.FORCE_AND_FOLD: _F.SCREEN_PASS,
+    _K.DEEP_LOCK: _F.DEEP_PASS,
+    _K.SAFETY_BLITZ: _F.OPTION,
+}
 
 
 def draft_roster(rng: random.Random, team_name: str) -> FootballRoster:
@@ -33,12 +55,10 @@ def draft_roster(rng: random.Random, team_name: str) -> FootballRoster:
         raise ValueError("Opponent team name must be a non-empty string.")
     coach_pair = rng.choice(COACH_PAIR_OFFERS)
     players = {}
-    drafted: list[FootballPlayerType] = []
     for position in FootballPosition:
         offer = player_type_offer(position, rng)
-        weights = [draft_weight(item, drafted, coach_pair) for item in offer]
+        weights = [draft_weight(item, coach_pair) for item in offer]
         selected_type = rng.choices(offer, weights)[0]
-        drafted.append(selected_type)
         players[position] = roll_prospect(
             selected_type, rng, name=f"{team_name} {selected_type.name}",
         )
@@ -65,12 +85,14 @@ def with_power_bonus(roster: FootballRoster, bonus: float) -> FootballRoster:
 def _perk_families(player_type: FootballPlayerType) -> frozenset[FootballCardFamily]:
     """The families where a specialist's perk can matter.
 
-    Partner-required perks need the pair's own family; the rest work in every
-    family the player contributes to.
+    A perk whose trigger names one family matters only there; the rest work in
+    every family the player contributes to.
     """
     perk = player_type.perk
     if perk is None:
         return frozenset()
+    if perk.kind in _PERK_TRIGGER_FAMILY:
+        return frozenset((_PERK_TRIGGER_FAMILY[perk.kind],))
     offense = player_type.position in (
         FootballPosition.QB, FootballPosition.RB, FootballPosition.WR, FootballPosition.O_LINE,
     )
@@ -80,8 +102,6 @@ def _perk_families(player_type: FootballPlayerType) -> frozenset[FootballCardFam
             FOOTBALL_PLAY_MATCHUPS[family][0] if offense else FOOTBALL_SCHEME_MATCHUPS[family][0]
         )
         if player_type.position not in contributors:
-            continue
-        if perk.partner_required and player_type.partner_position not in contributors:
             continue
         families.append(family)
     return frozenset(families)
@@ -102,24 +122,16 @@ def _coach_families(pair: FootballCoachPair, offense: bool) -> frozenset[Footbal
 
 def draft_weight(
     candidate: FootballPlayerType,
-    drafted: list[FootballPlayerType],
     coach_pair: FootballCoachPair,
 ) -> float:
-    """How much the AI likes one offered player, given its picks so far.
+    """How much the AI likes one offered player.
 
-    It favors partners of players it already drafted (more when the link is
-    mutual) and perks that fit the families its coach pair tilts its deck
-    toward. The pick itself is a seeded weighted choice, so drafts still vary.
+    It favors perks that fit the families its coach pair tilts its deck toward.
+    The pick itself is a seeded weighted choice, so drafts still vary.
     """
-    if candidate.partner_position is None:
+    if not candidate.specialist:
         return DRAFT_BASIC_WEIGHT
     weight = DRAFT_BASE_WEIGHT
-    for player in drafted:
-        if player.partner_position is candidate.position:
-            weight += DRAFT_PARTNER_WEIGHT
-            if candidate.partner_position is player.position:
-                weight += DRAFT_MUTUAL_WEIGHT
-            break
     offense = candidate.position in (
         FootballPosition.QB, FootballPosition.RB, FootballPosition.WR, FootballPosition.O_LINE,
     )

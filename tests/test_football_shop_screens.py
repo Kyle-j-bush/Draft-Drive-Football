@@ -797,7 +797,8 @@ def test_flip_arrow_rotates_cards_to_their_backs_and_back(tmp_path: Path) -> Non
         _draw(desktop)
     _assert_text_fits(records)
     texts = [text for text, _r, _c in records]
-    assert "UPGRADES" in texts and "PARTNER" in texts and "PERK" in texts
+    assert "UPGRADES" in texts and "PERK" in texts
+    assert not any("partner" in text.lower() for text in texts)
     assert not any("PLANNED" in text or "INACTIVE" in text for text in texts)
     # Keyboard: Enter on the focused arrow turns it back to the front.
     screen = desktop.run_screen
@@ -882,7 +883,7 @@ def _flip_now(interaction, *keys):
 
 
 @pytest.mark.slow
-def test_worst_case_backs_show_every_upgrade_partner_and_full_perk(tmp_path: Path) -> None:
+def test_worst_case_backs_show_every_upgrade_and_full_perk(tmp_path: Path) -> None:
     desktop = _shop_desktop(tmp_path)
     state = _worst_case(desktop)
     desktop.run_screen.state = state
@@ -898,7 +899,7 @@ def test_worst_case_backs_show_every_upgrade_partner_and_full_perk(tmp_path: Pat
     _assert_back_complete(desktop, interaction, ("player", "QB"), qb_rows)
     interaction.back_scroll[("player", "QB")] = 0  # read it again from the top
     seen, _pairs = _scroll_through_back(desktop, interaction, ("player", "QB"))
-    assert {"PARTNER", "PERK", perk} <= seen
+    assert {"PERK", perk} <= seen and "PARTNER" not in seen
 
     coach = depth_module.coaches_for_assignment(state.shop.roster.coach_assignment)[0]
     coach_rows = depth_module.coach_back_rows("OFFENSE", coach, state.shop)
@@ -1007,7 +1008,7 @@ def test_every_card_back_is_complete_with_many_upgrades(tmp_path: Path) -> None:
         _assert_back_complete(desktop, interaction, key, depth_module.coach_back_rows(side, coach, shop))
 
 
-def test_card_back_rows_cover_upgrades_partner_perk_and_coach_split(tmp_path: Path) -> None:
+def test_card_back_rows_cover_upgrades_perk_and_coach_split(tmp_path: Path) -> None:
     desktop = _shop_desktop(tmp_path)
     state = desktop.football_controller.state
     qb = replace(state.shop.roster.players[FootballPosition.QB], stamina=0.85)
@@ -1024,7 +1025,7 @@ def test_card_back_rows_cover_upgrades_partner_perk_and_coach_split(tmp_path: Pa
     assert ("stat", "power", "+1", "REST OF RUN", depth_module._POSITIVE) in rows
     smalls = [row[1] for row in rows if row[0] == "small"]
     assert "Run 85% -> 100% · coached 95% -> 100% · max 100%" in smalls
-    assert any(row == ("head", "PARTNER") for row in rows)
+    assert ("head", "PERK") in rows and not any("partner" in str(row[1]).lower() for row in rows)
     assert any(row[0] == "small" and row[1].endswith(".") for row in rows)
     in_match = depth_module.player_back_rows(candidate, FootballPosition.QB, True)
     assert any(row[0] == "stat" and row[3] == "THIS MATCH x2" for row in in_match)

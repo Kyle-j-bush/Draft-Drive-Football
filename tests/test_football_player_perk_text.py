@@ -17,7 +17,6 @@ from src.ui.football_player_perks import (
     activation_callout,
     activation_preview_note,
     limit_label,
-    partner_tag,
     perk_card_line,
     perk_rules,
 )
@@ -36,11 +35,11 @@ def test_every_card_line_fits_and_rules_are_sentences(player_type) -> None:
     assert "planned" not in (line + rules).lower() and "inactive" not in (line + rules).lower()
 
 
-def test_catalog_has_one_typed_perk_per_specialist_and_19_partner_requirements() -> None:
+def test_catalog_has_one_typed_perk_per_specialist() -> None:
     assert len(SPECIALISTS) == 48
     assert set(PLAYER_TYPES_BY_PERK) == set(FootballPlayerPerkKind)
-    assert sum(item.perk.partner_required for item in SPECIALISTS) == 19
-    assert all(item.perk is None for item in PLAYER_TYPES if item.partner_position is None)
+    assert all(item.specialist for item in SPECIALISTS)
+    assert all(item.perk is None for item in PLAYER_TYPES if not item.specialist)
 
 
 def test_renames_keep_type_ids() -> None:
@@ -58,11 +57,17 @@ def test_card_lines_come_from_perk_values() -> None:
     assert "−8 power" in perk_card_line(player_perk(FootballPlayerPerkKind.SCREEN_WALL))
 
 
-def test_partner_and_limit_tags() -> None:
+def test_limit_tags_and_no_partner_wording() -> None:
+    import src.ui.football_player_perks as wording
+
+    assert not hasattr(wording, "partner_tag")
     pylon = player_perk(FootballPlayerPerkKind.PYLON_REACH)
-    assert partner_tag(pylon) is None and limit_label(pylon) == "1/GAME"
+    assert limit_label(pylon) == "1/GAME"
     mesh = player_perk(FootballPlayerPerkKind.MESH_READ)
-    assert partner_tag(mesh) == "WITH RB" and limit_label(mesh) == "1/DRIVE"
+    assert limit_label(mesh) == "1/DRIVE"
+    for item in SPECIALISTS:
+        text = perk_card_line(item.perk) + " " + perk_rules(item.perk)
+        assert "partner" not in text.lower() and "WITH " not in text
     assert limit_label(player_perk(FootballPlayerPerkKind.SHOT_SETUP)) == "CHARGE"
     assert player_perk(FootballPlayerPerkKind.CONTAIN).limit is FootballPerkLimit.EVERY
 

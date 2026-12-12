@@ -1,4 +1,4 @@
-"""Matchup power: player power after energy, coaches, partnerships, and stops."""
+"""Matchup power: player power after energy, coaches, perks, and stops."""
 
 from __future__ import annotations
 
@@ -106,8 +106,6 @@ def calculate_matchup_power(
             power_delta=perk_inputs.power_delta("offense", player.position),
         )
         * player_contribution_modifier(
-            player,
-            offense_players,
             offense_coach.position_modifiers[player.position]
             if offense_coach is not None
             else 0.0,
@@ -122,8 +120,6 @@ def calculate_matchup_power(
             power_delta=perk_inputs.power_delta("defense", player.position),
         )
         * player_contribution_modifier(
-            player,
-            defense_players,
             defense_coach.position_modifiers[player.position]
             if defense_coach is not None
             else 0.0,

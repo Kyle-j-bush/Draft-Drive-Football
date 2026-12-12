@@ -395,7 +395,7 @@ def test_tray_click_and_enter_open_the_rules_popup_and_esc_closes(tmp_path: Path
     texts = _texts(records)
     assert screen.perk_popup_rect is not None
     assert _rules_lines_shown(texts, perk)
-    assert "PARTNER  SAFETIES" in texts and f"STATUS  {ALWAYS_ON}" in texts
+    assert f"STATUS  {ALWAYS_ON}" in texts and not any("PARTNER" in text for text in texts)
     assert not screen.perk_popup_rect.colliderect(HAND_RECT)
     assert not screen.perk_popup_rect.colliderect(STRIP_RECT)
     # A click on a hand card only closes the popup: no play is made.

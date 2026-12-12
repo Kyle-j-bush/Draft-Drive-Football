@@ -407,8 +407,11 @@ def test_kick_button_shows_only_on_downs_1_to_3_of_the_human_offense(tmp_path: P
         state = desktop.football_controller.state
         if state.phase.value != "match":
             break
+        match_screen = desktop.run_screen.match_screen
+        # KICK hides under any popup, the 2:00 WARNING included.
+        warning = match_screen.playback.warning_open(match_screen.clock())
         expected = (state.human_decision is FootballHumanDecision.OFFENSIVE_PLAY
-                    and 1 <= state.match.down <= 3)
+                    and 1 <= state.match.down <= 3 and not warning)
         assert (KICK_LABEL in [b.label for b in buttons]) is expected
         shown[expected] += 1
         if state.human_decision is FootballHumanDecision.FOURTH_DOWN:

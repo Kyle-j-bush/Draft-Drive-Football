@@ -314,7 +314,7 @@ def player_upgrade_inspect(card: FootballShopCard, shop: FootballShopState | Non
 def transfer_inspect(card: FootballShopCard, shop: FootballShopState,
                      art: ArtPainter | None = None, *, signed: bool = False) -> InspectContent:
     """A Transfer offer: who joins, the rolled stats against the current player's,
-    the partner and perk, and everything that leaves with the current player. Once
+    the perk, and everything that leaves with the current player. Once
     ``signed`` it only describes the player who joined (no departure, no changes)."""
     from src.engine.football_player_catalog import player_type_for_id
     from src.ui.football_player_perks import limit_label, perk_rules
@@ -327,10 +327,8 @@ def transfer_inspect(card: FootballShopCard, shop: FootballShopState,
     incoming = shop.transfer_player(card)
     player_type = player_type_for_id(transfer.type_id)
     perk = player_type.perk
-    assert perk is not None and player_type.partner_position is not None
+    assert perk is not None and player_type.specialist
     limit = limit_label(perk)
-    partner = ("Partner", f"{_POSITION_LABELS[player_type.partner_position]}: +10% power "
-                          "when both play the same call.")
     perk_row = (f"Perk: {perk.name}" + (f" ({limit})" if limit else ""), perk_rules(perk))
     title = f"{TIER_LABELS[transfer.tier].title()} · {POSITION_NAMES[transfer.position]}"
     if signed:
@@ -340,7 +338,7 @@ def transfer_inspect(card: FootballShopCard, shop: FootballShopState,
                        "the rest of the run."),
             ("Stats", f"Power {player.power:g} · Volatility {player.volatility * 100:.0f}% · "
                       f"Stamina {player.stamina * 100:.0f}%"),
-            partner, perk_row,
+            perk_row,
             ("", "One Transfer per position per run."),
         ), art, tag="Transfer")
     loss = shop.transfer_loss(transfer.position)
@@ -352,7 +350,6 @@ def transfer_inspect(card: FootballShopCard, shop: FootballShopState,
         sections.append(("Stats", " · ".join(
             f"{label} {change}" for label, change, _color in stat_rows(loss.player, incoming)
         )))
-    sections.append(partner)
     sections.append(perk_row)
     for index, line in enumerate(loss_lines(loss)):
         sections.append(("You will lose" if index == 0 else "", line, True))

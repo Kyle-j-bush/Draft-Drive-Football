@@ -119,6 +119,10 @@ Partners are confusing and hard to follow, so they go before the new perks arriv
 Partners show on the draft, Depth Chart, player popup, Transfer cards, How to Play, and
 the AI's draft (about 6 engine files, 11 UI files, 14 test files).
 
+Done 2026-12-12 (plan step 22B). The 19 "WITH" perks are always-on with unchanged values:
+each was already limited to the one play family the pair shared, so they fire as often as
+before. 22C's ranking can replace any of them that still reads badly.
+
 ## Decisions (2026-12-12)
 
 - Build all of this before step 23, so the retune and playtests cover it once.
@@ -140,7 +144,7 @@ for calls, tests, and a real-window check. Values are first guesses; step 23 tun
 | Step | What | Size | Needs first |
 |---|---|---|---|
 | 22A | Bye Week waits for Finish Shop: buying it sets a locked BYE WEEK flag (header box and tracker), you keep shopping, and Finish (reading "FINISH SHOP / SKIP TO WEEK N") skips the week and shows a short BYE WEEK screen before the next shop (week 10 still goes to the playoffs). Unspent AP is lost as at kickoff; no refund | Small | - |
-| 22B | Remove partners: the +10%, every partner line, the AI draft's partner logic; the 19 "WITH" perks become always-on (weaker where needed) or are marked for 22C | Large | user approves the 19 perks' new wording |
+| 22B | Done 2026-12-12. Remove partners: the +10%, every partner line, the AI draft's partner logic; the 19 "WITH" perks became always-on with unchanged values | Large | — |
 | 22C | Player perks: rank today's perks by how hard they are to read; replace the user's picks with the 7 in-game perks (strong when fresh, closer, wakes up late, boosts whoever plays next to them, grows with every first down, inspires the unit, helps from the sideline), with base stats to match | Large | 22B; user picks which perks go |
 | 22D | Easy card cycles: later downs, two-minute, red-zone, comeback plays; strong early in the drive and 3rd-down calls (36 cards) | Large, repetitive | - |
 | 22E | Medium card cycles: grows each time you run it; punishes repeats, stays up, stronger when they convert, tires the rival (30 cards) | Large | 22D's card plumbing |

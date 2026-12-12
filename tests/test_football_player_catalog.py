@@ -1,16 +1,18 @@
 import random
+from dataclasses import replace
 
 import pytest
 
 from src.engine.football_enums import FootballPosition
 from src.engine.football_roster import FootballPlayer
+from src.engine import football_player_catalog as player_catalog
 from src.engine.football_player_catalog import (
     BASIC_PLAYER_TYPES,
     DEFENSIVE_POSITIONS,
     OFFENSIVE_POSITIONS,
-    PARTNERSHIP_BONUS,
     PLAYER_TYPES,
     PLAYER_TYPES_BY_POSITION,
+    TRANSFER_PLAYER_TYPES,
     FootballPlayerPerk,
     player_contribution_modifier,
     player_from_type,
@@ -23,18 +25,30 @@ def test_catalog_has_six_specialists_and_one_basic_per_position() -> None:
     assert len(PLAYER_TYPES) == 56
     assert len(BASIC_PLAYER_TYPES) == 8
     for position, player_types in PLAYER_TYPES_BY_POSITION.items():
-        specialists = tuple(item for item in player_types if item.partner_position)
-        basics = tuple(item for item in player_types if item.partner_position is None)
-        partners = OFFENSIVE_POSITIONS if position in OFFENSIVE_POSITIONS else DEFENSIVE_POSITIONS
-
+        specialists = tuple(item for item in player_types if item.specialist)
+        basics = tuple(item for item in player_types if not item.specialist)
         assert len(specialists) == 6
         assert len(basics) == 1
-        assert all(
-            sum(item.partner_position is partner for item in specialists) == 2
-            for partner in partners
-            if partner is not position
-        )
-        assert basics[0].perk is None
+        assert basics[0].perk is None and basics[0].type_id.startswith("basic_")
+        assert all(item.perk is not None for item in specialists)
+    assert all(item.specialist for item in TRANSFER_PLAYER_TYPES)
+
+
+def test_specialist_marker_must_match_the_perk() -> None:
+    specialist = PLAYER_TYPES_BY_POSITION[FootballPosition.QB][0]
+    basic = BASIC_PLAYER_TYPES[0]
+    with pytest.raises(ValueError, match="Basic player types cannot have perks"):
+        replace(basic, perk=specialist.perk)
+    with pytest.raises(ValueError, match="Specialist player types require a typed perk"):
+        replace(specialist, perk=None)
+    with pytest.raises(ValueError, match="specialist marker must be a boolean"):
+        replace(specialist, specialist=1)
+
+
+def test_player_types_have_no_partner() -> None:
+    assert not any(hasattr(item, "partner_position") for item in PLAYER_TYPES + TRANSFER_PLAYER_TYPES)
+    assert not any(hasattr(item.perk, "partner_required")
+                   for item in PLAYER_TYPES + TRANSFER_PLAYER_TYPES if item.perk is not None)
 
 
 def test_perks_are_distinct_within_each_side_and_typed() -> None:
@@ -73,57 +87,36 @@ def test_offer_has_three_distinct_types_from_the_position() -> None:
         assert all(item.position is position for item in offer)
 
 
-def test_specialist_offer_can_contain_two_types_with_the_same_partner() -> None:
-    class FirstTwoRandom(random.Random):
-        def sample(self, population, k):
-            return list(population)[:k]
-
-    offer = player_type_offer(FootballPosition.QB, FirstTwoRandom())
-    assert offer[0].partner_position is offer[1].partner_position
-
-
-def test_partnership_is_independent_and_modifier_cap_is_upper_only() -> None:
-    qb_type = next(
-        item
-        for item in PLAYER_TYPES_BY_POSITION[FootballPosition.QB]
-        if item.partner_position is FootballPosition.RB
-    )
-    rb_basic = next(
-        item
-        for item in PLAYER_TYPES_BY_POSITION[FootballPosition.RB]
-        if item.partner_position is None
-    )
-    rb_mutual = next(
-        item
-        for item in PLAYER_TYPES_BY_POSITION[FootballPosition.RB]
-        if item.partner_position is FootballPosition.QB
-    )
-    wr_basic = next(
-        item
-        for item in PLAYER_TYPES_BY_POSITION[FootballPosition.WR]
-        if item.partner_position is None
-    )
-    qb = player_from_type(qb_type)
-    basic_rb = player_from_type(rb_basic)
-    mutual_rb = player_from_type(rb_mutual)
-    basic_wr = player_from_type(wr_basic)
-
-    assert PARTNERSHIP_BONUS == pytest.approx(0.10)
-    assert player_contribution_modifier(qb, (qb, basic_rb), 0.0) == pytest.approx(1.10)
-    assert player_contribution_modifier(basic_rb, (qb, basic_rb), 0.0) == 1.0
-    assert player_contribution_modifier(mutual_rb, (qb, mutual_rb), 0.0) == pytest.approx(1.10)
-    assert player_contribution_modifier(qb, (qb, basic_wr), 0.0) == 1.0
-    assert player_contribution_modifier(qb, (qb, basic_rb), 0.20) == pytest.approx(1.30)
-    assert player_contribution_modifier(qb, (qb, basic_rb), 0.50) == pytest.approx(1.30)
-    assert player_contribution_modifier(qb, (qb, basic_rb), -0.10) == 1.0
-    assert player_contribution_modifier(qb, (qb, basic_wr), -0.10) == pytest.approx(0.90)
+def test_contribution_modifier_is_the_coach_alone_with_an_upper_only_cap() -> None:
+    """No partnership term: the multiplier is 1 + the coach's position modifier."""
+    assert not hasattr(player_catalog, "PARTNERSHIP_BONUS")
+    assert player_contribution_modifier(0.0) == 1.0
+    assert player_contribution_modifier(0.20) == pytest.approx(1.20)
+    assert player_contribution_modifier(0.50) == pytest.approx(1.30)
+    assert player_contribution_modifier(-0.10) == pytest.approx(0.90)
 
 
-def test_partnership_requires_the_partner_to_be_a_different_contributor() -> None:
-    qb_type = next(
-        item
-        for item in PLAYER_TYPES_BY_POSITION[FootballPosition.QB]
-        if item.partner_position is FootballPosition.RB
-    )
-    qb = player_from_type(qb_type)
-    assert player_contribution_modifier(qb, (qb, qb), 0.0) == 1.0
+def test_play_power_has_no_partnership_term() -> None:
+    """A Toss Run's QB and RB contribute the same power whether or not either is a
+    specialist whose old partner was the other (the old +10%)."""
+    from src.engine.football_enums import DefensiveSchemeAction, OffensivePlayAction
+    from src.engine.football_matchup import calculate_matchup_power
+    from src.engine.football_roster import FootballCoach, FootballRoster, FootballSpecialTeams
+
+    def roster(types: dict) -> FootballRoster:
+        players = {
+            position: player_from_type(types.get(position, BASIC_BY_POSITION[position]), power=50.0)
+            for position in FootballPosition
+        }
+        return FootballRoster("Team", players, FootballCoach("Coach"), FootballSpecialTeams("Kickers"))
+
+    by_id = player_catalog.PLAYER_TYPES_BY_ID
+    basic = roster({})
+    paired = roster({FootballPosition.QB: by_id["qb_rb_mesh_reader"],
+                     FootballPosition.RB: by_id["rb_qb_checkdown_back"]})
+    play, scheme = OffensivePlayAction.TOSS_RUN, DefensiveSchemeAction.SPILL_FRONT
+    assert calculate_matchup_power(paired, basic, play, scheme) == calculate_matchup_power(basic, basic, play, scheme)
+    assert calculate_matchup_power(paired, basic, play, scheme).offense == pytest.approx(100.0)
+
+
+BASIC_BY_POSITION = {item.position: item for item in BASIC_PLAYER_TYPES}

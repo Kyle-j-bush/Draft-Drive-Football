@@ -135,11 +135,22 @@ tests, and a real-window check. Values are first guesses; step 23 tunes them.
     Rules in [docs/rules/shop.md](docs/rules/shop.md),
     [docs/rules/run.md](docs/rules/run.md), and
     [docs/rules/screens.md](docs/rules/screens.md). Left over: none.
-22B. [ ] Remove partner players (large). Drop the +10% partnership power,
-    every partner line (draft, Depth Chart, player popup, Transfer cards, How
-    to Play), and the AI draft's partner logic. The 19 perks that need the
-    partner ("WITH LB") become always-on, weaker where needed, or are marked
-    for 22C; the user approves the list first.
+22B. [x] Remove partner players (large). Done 2026-12-12. The +10%
+    partnership power is gone for both teams (no compensation; step 23
+    retunes), as are `partner_position` and `partner_required`: an explicit
+    `specialist` marker on each player type now drives Rare Transfers, the
+    Transfer catalog, and the Basic/specialist checks. The engine never checked
+    that a partner was present (each "WITH" perk already fired on the one play
+    family the pair shares), so the 19 former partner perks keep their values
+    and limits: a seeded measurement fired each about as often with the old
+    partner a Basic player as before. Every partner line and the "WITH X" tag
+    are gone from the draft, Depth Chart, player popup, inspect panels,
+    Transfer cards, match perks, and How to Play; the draft perk box moved up
+    into the freed space. The AI draft keeps only coach and deck fit. Saves
+    load unchanged (no schema bump; old mid-draft and mid-match payloads are
+    test fixtures). Rules in [docs/rules/perks.md](docs/rules/perks.md) and
+    [docs/rules/ai.md](docs/rules/ai.md). Left over: step 23 retunes power
+    without the +10%; 22C can replace any perk that still reads badly.
 22C. [ ] Replace the hardest-to-read player perks (large; after 22B). Rank
     today's perks by how hard they are to read; the user picks which go. The
     7 new in-game perks replace them on existing player types, with base

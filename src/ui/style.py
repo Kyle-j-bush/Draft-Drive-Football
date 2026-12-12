@@ -251,7 +251,7 @@ RED = pygame.Color(246, 92, 98)
 RED_TEXT = pygame.Color(255, 130, 132)  # RED lifted to read as text
 RED_DK = pygame.Color(130, 32, 46)  # the rival's frame
 BLUE = pygame.Color(88, 164, 255)  # passes
-CYAN = pygame.Color(88, 206, 232)  # defense, partners
+CYAN = pygame.Color(88, 206, 232)  # defense
 ORANGE = pygame.Color(255, 140, 52)  # offense, tired players
 
 

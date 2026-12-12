@@ -537,8 +537,9 @@ def test_how_to_play_opens_from_the_menu_fits_and_closes(tmp_path: Path) -> None
     canvas = pygame.Rect((0, 0), LOGICAL_SIZE)
     assert all(canvas.contains(rect) for _text, rect, _ in records)
     joined = " ".join(texts)
-    for phrase in ("stop", "volatility", "Stamina", "+10%", "AP"):
+    for phrase in ("stop", "volatility", "Stamina", "perk", "AP"):
         assert phrase.lower() in joined.lower()
+    assert "partner" not in joined.lower()
     desktop.router.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
     assert desktop.router.current_id == "main_menu"
     _activate(desktop, "HOW TO PLAY")

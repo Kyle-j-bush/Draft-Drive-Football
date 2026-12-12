@@ -389,7 +389,6 @@ def legacy_opponent_decks(
             coach = offense if is_offense else defense
             strength = sum(
                 player.power * player_contribution_modifier(
-                    player, players,
                     coach.position_modifiers[player.position] if coach is not None else 0.0,
                 )
                 for player in players

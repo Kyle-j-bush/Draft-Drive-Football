@@ -64,7 +64,7 @@ class FootballPlayer:
             raise ValueError("Transfer-only player types are always Very Rare Transfers.")
         if self.transfer is FootballTransferTier.RARE and (
             self.player_type_id is None
-            or player_type_for_id(self.player_type_id).partner_position is None
+            or not player_type_for_id(self.player_type_id).specialist
         ):
             raise ValueError("A Rare Transfer must use a drafted specialist type.")
 

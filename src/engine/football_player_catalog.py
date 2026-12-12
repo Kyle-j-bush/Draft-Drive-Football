@@ -1,4 +1,4 @@
-"""Validated player-type catalog and shared partnership contribution rules."""
+"""Validated player-type catalog and the shared player contribution rule."""
 
 from __future__ import annotations
 
@@ -28,7 +28,6 @@ STAMINA_SPREAD_PCT = 3  # percentage points
 MIN_VOLATILITY_PCT = 1
 MAX_STAMINA_PCT = 100
 BASIC_BASE_STATS = (46, 12, 45)  # power, volatility %, stamina %
-PARTNERSHIP_BONUS = 0.10
 MAX_COMBINED_PLAYER_MODIFIER = 1.30
 
 OFFENSIVE_POSITIONS = (
@@ -75,7 +74,6 @@ class FootballPlayerPerk:
     name: str
     limit: FootballPerkLimit
     effect_type: FootballPerkEffectType
-    partner_required: bool = False
     values: Mapping[str, float] = field(default_factory=lambda: MappingProxyType({}))
 
     def __post_init__(self) -> None:
@@ -87,8 +85,6 @@ class FootballPlayerPerk:
             raise ValueError("Player perk limit must be a FootballPerkLimit.")
         if not isinstance(self.effect_type, FootballPerkEffectType):
             raise ValueError("Player perk effect type must be a FootballPerkEffectType.")
-        if not isinstance(self.partner_required, bool):
-            raise ValueError("Player perk partner requirement must be a boolean.")
         if not isinstance(self.values, Mapping) or any(
             not isinstance(key, str)
             or isinstance(value, bool)
@@ -105,12 +101,16 @@ class FootballPlayerPerk:
 
 @dataclass(frozen=True)
 class FootballPlayerType:
-    """Immutable identity and display metadata for one player archetype."""
+    """Immutable identity and display metadata for one player archetype.
+
+    ``specialist`` marks the drafted and transfer-only types with a perk; the one
+    Basic type per position has neither.
+    """
 
     type_id: str
     position: FootballPosition
     name: str
-    partner_position: FootballPosition | None
+    specialist: bool
     perk: FootballPlayerPerk | None
     base_power: int  # a whole number
     base_volatility_pct: int  # a whole percent
@@ -138,17 +138,9 @@ class FootballPlayerType:
             raise ValueError("Player type position must be a FootballPosition.")
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("Player type name must be non-empty.")
-        if self.partner_position is not None:
-            if not isinstance(self.partner_position, FootballPosition):
-                raise ValueError("Partner must be a FootballPosition or None.")
-            if self.partner_position is self.position:
-                raise ValueError("A player type cannot partner with its own position.")
-            if not any(
-                self.position in side and self.partner_position in side
-                for side in _POSITIONS_BY_SIDE
-            ):
-                raise ValueError("Player type partners must be on the same side.")
-        if self.partner_position is None:
+        if not isinstance(self.specialist, bool):
+            raise ValueError("Player type specialist marker must be a boolean.")
+        if not self.specialist:
             if self.perk is not None:
                 raise ValueError("Basic player types cannot have perks.")
         elif not isinstance(self.perk, FootballPlayerPerk):
@@ -158,13 +150,11 @@ class FootballPlayerType:
 def _specialist(
     type_id: str,
     position: FootballPosition,
-    partner: FootballPosition,
     name: str,
     kind: FootballPlayerPerkKind,
     perk_name: str,
     limit: FootballPerkLimit,
     effect_type: FootballPerkEffectType,
-    partner_required: bool = False,
     **values: float,
 ) -> FootballPlayerType:
     power, volatility, stamina = _SPECIALIST_BASE_STATS[type_id]
@@ -172,8 +162,8 @@ def _specialist(
         type_id,
         position,
         name,
-        partner,
-        FootballPlayerPerk(kind, perk_name, limit, effect_type, partner_required, values),
+        True,
+        FootballPlayerPerk(kind, perk_name, limit, effect_type, values),
         power,
         volatility,
         stamina,
@@ -255,54 +245,54 @@ _STATS, _CARDS, _YARDS, _TURNOVERS = (
 
 # Values are the approved starting numbers (docs/player-perks-proposal.md §3).
 _SPECIALISTS = (
-    _specialist("qb_rb_mesh_reader", _QB, _RB, "Mesh Reader", _K.MESH_READ, "Mesh Read", _DRIVE, _CARDS, True, cards=1, yards=4),
-    _specialist("qb_rb_option_ledger", _QB, _RB, "Option Ledger", _K.OPTION_LEDGER, "Option Ledger", _GAME, _CARDS, families=4, cards=2),
-    _specialist("qb_wr_boundary_captain", _QB, _WR, "Boundary Captain", _K.HURRY_UP_CAPTAIN, "Hurry-Up Captain", _EVERY, _YARDS, window_seconds=180, seconds=8),
-    _specialist("qb_wr_vertical_architect", _QB, _WR, "Vertical Architect", _K.SHOT_SETUP, "Shot Setup", _CHARGE, _TURNOVERS, True, incompletion=-0.12),
-    _specialist("qb_oline_pocket_anchor", _QB, _OL, "Pocket Anchor", _K.POCKET_PRESENCE, "Pocket Presence", _EVERY, _STATS, from_snap=5, power=5),
-    _specialist("qb_oline_silent_count", _QB, _OL, "Silent-Count Caller", _K.SILENT_COUNT, "Silent Count", _HALF, _STATS),
-    _specialist("rb_qb_checkdown_back", _RB, _QB, "Checkdown Back", _K.CHECKDOWN, "Checkdown", _EVERY, _YARDS, True, yards=2),
-    _specialist("rb_qb_option_keeper", _RB, _QB, "Toss Keeper", _K.KEEP_READ, "Keep Read", _HALF, _TURNOVERS, True),
-    _specialist("rb_wr_orbit_runner", _RB, _WR, "Orbit Runner", _K.ORBIT_BREAKAWAY, "Orbit Breakaway", _HALF, _TURNOVERS, True, chance=0.25, yards=8),
-    _specialist("rb_wr_slot_outlet", _RB, _WR, "Slot Outlet", _K.OUTLET_REPEAT, "Outlet Repeat", _DRIVE, _CARDS, True),
-    _specialist("rb_oline_gap_runner", _RB, _OL, "Gap Runner", _K.DOWNHILL, "Downhill", _EVERY, _YARDS, True, yards=1, run_yards=2),
-    _specialist("rb_oline_pull_guard_back", _RB, _OL, "Pull-Guard Back", _K.FALL_FORWARD, "Fall Forward", _DRIVE, _YARDS, True, yards=1),
-    _specialist("wr_qb_route_technician", _WR, _QB, "Route Technician", _K.HOT_ROUTE, "Hot Route", _DRIVE, _CARDS),
-    _specialist("wr_qb_vertical_threat", _WR, _QB, "Field Stretcher", _K.CONTESTED_CATCH, "Contested Catch", _GAME, _TURNOVERS, True),
-    _specialist("wr_rb_screen_outlet", _WR, _RB, "Chain Mover", _K.MOVE_THE_STICKS, "Move the Sticks", _HALF, _YARDS, True, yards=2),
-    _specialist("wr_rb_motion_receiver", _WR, _RB, "Motion Receiver", _K.MOTION_JUMP, "Motion Jump", _DRIVE, _STATS, power=8),
-    _specialist("wr_oline_boundary_route", _WR, _OL, "Boundary Route", _K.PYLON_REACH, "Pylon Reach", _GAME, _YARDS, yards=5),
-    _specialist("wr_oline_release_specialist", _WR, _OL, "Release Specialist", _K.RELEASE_READ, "Release Read", _DRIVE, _CARDS, True, yards=8),
-    _specialist("oline_qb_pass_set_guard", _OL, _QB, "Pass-Set Guard", _K.PASS_PRO, "Pass Pro", _GAME, _TURNOVERS, True),
-    _specialist("oline_qb_pocket_tempo", _OL, _QB, "Pocket Tempo", _K.TEMPO_READ, "Tempo Read", _DRIVE, _CARDS, True, cards=1),
-    _specialist("oline_rb_drive_blocker", _OL, _RB, "Drive Blocker", _K.FOUR_MINUTE_DRILL, "Four-Minute Drill", _EVERY, _YARDS, True, seconds=10),
-    _specialist("oline_rb_pull_guard", _OL, _RB, "Pull Guard", _K.PULL_LEAD, "Pull Lead", _EVERY, _STATS, distance=3, power=10),
-    _specialist("oline_wr_screen_setter", _OL, _WR, "Max Protector", _K.SCREEN_WALL, "Pass Wall", _DRIVE, _STATS, True, power=8),
-    _specialist("oline_wr_space_creator", _OL, _WR, "Space Creator", _K.BREATHING_ROOM, "Breathing Room", _EVERY, _YARDS, threshold=20, yards=5),
-    _specialist("dline_lb_a_gap_plug", _DL, _LB, "A-Gap Plug", _K.HOLD_THE_FRONT, "Hold the Front", _DRIVE, _CARDS, True),
-    _specialist("dline_lb_edge_setter", _DL, _LB, "Edge Setter", _K.EDGE_SET, "Edge Set", _DRIVE, _STATS, power=8),
-    _specialist("dline_cb_contain_end", _DL, _CB, "Contain End", _K.CONTAIN, "Contain", _EVERY, _YARDS, cap=6),
-    _specialist("dline_cb_rush_contain", _DL, _CB, "Rush Contain", _K.COLLAPSE, "Collapse", _DRIVE, _CARDS),
-    _specialist("dline_s_interior_rusher", _DL, _S, "Interior Rusher", _K.KICK_RUSH, "Kick Rush", _EVERY, _TURNOVERS, block=0.08),
-    _specialist("dline_s_stunt_tackle", _DL, _S, "Stunt Tackle", _K.STUNT_SACK, "Stunt Sack", _DRIVE, _YARDS, yards=5),
-    _specialist("lb_dline_front_fit_back", _LB, _DL, "Front-Fit Back", _K.FIT_AND_SHED, "Fit & Shed", _DRIVE, _CARDS, yards=2, cards=1),
-    _specialist("lb_dline_run_fit_captain", _LB, _DL, "Run-Fit Captain", _K.CAPTAINS_ADJUSTMENT, "Captain's Adjustment", _DRIVE, _STATS, power=8),
-    _specialist("lb_cb_nickel_rover", _LB, _CB, "Nickel Rover", _K.HOLD_THE_LINE, "Hold the Line", _HALF, _YARDS, margin=2, short=0.5),
-    _specialist("lb_cb_hook_curl_reader", _LB, _CB, "Hook-Curl Reader", _K.READ_KEYS, "Read Keys", _EVERY, _CARDS),
-    _specialist("lb_s_robber_backer", _LB, _S, "Robber Backer", _K.SHORT_FIELD, "Short Field", _EVERY, _YARDS, yards=5),
-    _specialist("lb_s_green_dog_blitzer", _LB, _S, "Green-Dog Blitzer", _K.GREEN_DOG, "Green Dog", _GAME, _CARDS),
-    _specialist("cb_dline_edge_corner", _CB, _DL, "Edge Corner", _K.KEEP_IT_INBOUNDS, "Keep It Inbounds", _EVERY, _YARDS, seconds=6),
-    _specialist("cb_dline_force_corner", _CB, _DL, "Force Corner", _K.FORCE_AND_FOLD, "Force & Fold", _EVERY, _STATS, True),
-    _specialist("cb_lb_nickel_matcher", _CB, _LB, "Nickel Matcher", _K.NICKEL_LOCK, "Nickel Lock", _EVERY, _STATS, power=8),
-    _specialist("cb_lb_underneath_bracket", _CB, _LB, "Underneath Bracket", _K.BRACKET, "Bracket", _GAME, _CARDS),
-    _specialist("cb_s_deep_half_corner", _CB, _S, "Deep-Half Corner", _K.DEEP_LOCK, "Deep Lock", _EVERY, _YARDS, True, cap=8),
-    _specialist("cb_s_trail_corner", _CB, _S, "Trail Corner", _K.BAIT_AND_JUMP, "Bait & Jump", _HALF, _TURNOVERS, interception=0.08),
-    _specialist("s_dline_post_safety", _S, _DL, "Post Safety", _K.LAST_LINE, "Last Line", _GAME, _YARDS, distance=5),
-    _specialist("s_dline_blitz_safety", _S, _DL, "Blitz Safety", _K.SAFETY_BLITZ, "Safety Blitz", _EVERY, _TURNOVERS, True, incompletion=0.10, yards=2),
-    _specialist("s_lb_box_safety", _S, _LB, "Box Safety", _K.DOWNHILL_FILL, "Downhill Fill", _EVERY, _STATS, power=10),
-    _specialist("s_lb_robber_safety", _S, _LB, "Robber Safety", _K.TIP_DRILL, "Tip Drill", _GAME, _TURNOVERS),
-    _specialist("s_cb_boundary_safety", _S, _CB, "Boundary Safety", _K.SUDDEN_CHANGE, "Sudden Change", _EVERY, _CARDS, cards=1),
-    _specialist("s_cb_range_safety", _S, _CB, "Range Safety", _K.RANGE_DENIAL, "Range Denial", _EVERY, _YARDS, yards=7),
+    _specialist("qb_rb_mesh_reader", _QB, "Mesh Reader", _K.MESH_READ, "Mesh Read", _DRIVE, _CARDS, cards=1, yards=4),
+    _specialist("qb_rb_option_ledger", _QB, "Option Ledger", _K.OPTION_LEDGER, "Option Ledger", _GAME, _CARDS, families=4, cards=2),
+    _specialist("qb_wr_boundary_captain", _QB, "Boundary Captain", _K.HURRY_UP_CAPTAIN, "Hurry-Up Captain", _EVERY, _YARDS, window_seconds=180, seconds=8),
+    _specialist("qb_wr_vertical_architect", _QB, "Vertical Architect", _K.SHOT_SETUP, "Shot Setup", _CHARGE, _TURNOVERS, incompletion=-0.12),
+    _specialist("qb_oline_pocket_anchor", _QB, "Pocket Anchor", _K.POCKET_PRESENCE, "Pocket Presence", _EVERY, _STATS, from_snap=5, power=5),
+    _specialist("qb_oline_silent_count", _QB, "Silent-Count Caller", _K.SILENT_COUNT, "Silent Count", _HALF, _STATS),
+    _specialist("rb_qb_checkdown_back", _RB, "Checkdown Back", _K.CHECKDOWN, "Checkdown", _EVERY, _YARDS, yards=2),
+    _specialist("rb_qb_option_keeper", _RB, "Toss Keeper", _K.KEEP_READ, "Keep Read", _HALF, _TURNOVERS),
+    _specialist("rb_wr_orbit_runner", _RB, "Orbit Runner", _K.ORBIT_BREAKAWAY, "Orbit Breakaway", _HALF, _TURNOVERS, chance=0.25, yards=8),
+    _specialist("rb_wr_slot_outlet", _RB, "Slot Outlet", _K.OUTLET_REPEAT, "Outlet Repeat", _DRIVE, _CARDS),
+    _specialist("rb_oline_gap_runner", _RB, "Gap Runner", _K.DOWNHILL, "Downhill", _EVERY, _YARDS, yards=1, run_yards=2),
+    _specialist("rb_oline_pull_guard_back", _RB, "Pull-Guard Back", _K.FALL_FORWARD, "Fall Forward", _DRIVE, _YARDS, yards=1),
+    _specialist("wr_qb_route_technician", _WR, "Route Technician", _K.HOT_ROUTE, "Hot Route", _DRIVE, _CARDS),
+    _specialist("wr_qb_vertical_threat", _WR, "Field Stretcher", _K.CONTESTED_CATCH, "Contested Catch", _GAME, _TURNOVERS),
+    _specialist("wr_rb_screen_outlet", _WR, "Chain Mover", _K.MOVE_THE_STICKS, "Move the Sticks", _HALF, _YARDS, yards=2),
+    _specialist("wr_rb_motion_receiver", _WR, "Motion Receiver", _K.MOTION_JUMP, "Motion Jump", _DRIVE, _STATS, power=8),
+    _specialist("wr_oline_boundary_route", _WR, "Boundary Route", _K.PYLON_REACH, "Pylon Reach", _GAME, _YARDS, yards=5),
+    _specialist("wr_oline_release_specialist", _WR, "Release Specialist", _K.RELEASE_READ, "Release Read", _DRIVE, _CARDS, yards=8),
+    _specialist("oline_qb_pass_set_guard", _OL, "Pass-Set Guard", _K.PASS_PRO, "Pass Pro", _GAME, _TURNOVERS),
+    _specialist("oline_qb_pocket_tempo", _OL, "Pocket Tempo", _K.TEMPO_READ, "Tempo Read", _DRIVE, _CARDS, cards=1),
+    _specialist("oline_rb_drive_blocker", _OL, "Drive Blocker", _K.FOUR_MINUTE_DRILL, "Four-Minute Drill", _EVERY, _YARDS, seconds=10),
+    _specialist("oline_rb_pull_guard", _OL, "Pull Guard", _K.PULL_LEAD, "Pull Lead", _EVERY, _STATS, distance=3, power=10),
+    _specialist("oline_wr_screen_setter", _OL, "Max Protector", _K.SCREEN_WALL, "Pass Wall", _DRIVE, _STATS, power=8),
+    _specialist("oline_wr_space_creator", _OL, "Space Creator", _K.BREATHING_ROOM, "Breathing Room", _EVERY, _YARDS, threshold=20, yards=5),
+    _specialist("dline_lb_a_gap_plug", _DL, "A-Gap Plug", _K.HOLD_THE_FRONT, "Hold the Front", _DRIVE, _CARDS),
+    _specialist("dline_lb_edge_setter", _DL, "Edge Setter", _K.EDGE_SET, "Edge Set", _DRIVE, _STATS, power=8),
+    _specialist("dline_cb_contain_end", _DL, "Contain End", _K.CONTAIN, "Contain", _EVERY, _YARDS, cap=6),
+    _specialist("dline_cb_rush_contain", _DL, "Rush Contain", _K.COLLAPSE, "Collapse", _DRIVE, _CARDS),
+    _specialist("dline_s_interior_rusher", _DL, "Interior Rusher", _K.KICK_RUSH, "Kick Rush", _EVERY, _TURNOVERS, block=0.08),
+    _specialist("dline_s_stunt_tackle", _DL, "Stunt Tackle", _K.STUNT_SACK, "Stunt Sack", _DRIVE, _YARDS, yards=5),
+    _specialist("lb_dline_front_fit_back", _LB, "Front-Fit Back", _K.FIT_AND_SHED, "Fit & Shed", _DRIVE, _CARDS, yards=2, cards=1),
+    _specialist("lb_dline_run_fit_captain", _LB, "Run-Fit Captain", _K.CAPTAINS_ADJUSTMENT, "Captain's Adjustment", _DRIVE, _STATS, power=8),
+    _specialist("lb_cb_nickel_rover", _LB, "Nickel Rover", _K.HOLD_THE_LINE, "Hold the Line", _HALF, _YARDS, margin=2, short=0.5),
+    _specialist("lb_cb_hook_curl_reader", _LB, "Hook-Curl Reader", _K.READ_KEYS, "Read Keys", _EVERY, _CARDS),
+    _specialist("lb_s_robber_backer", _LB, "Robber Backer", _K.SHORT_FIELD, "Short Field", _EVERY, _YARDS, yards=5),
+    _specialist("lb_s_green_dog_blitzer", _LB, "Green-Dog Blitzer", _K.GREEN_DOG, "Green Dog", _GAME, _CARDS),
+    _specialist("cb_dline_edge_corner", _CB, "Edge Corner", _K.KEEP_IT_INBOUNDS, "Keep It Inbounds", _EVERY, _YARDS, seconds=6),
+    _specialist("cb_dline_force_corner", _CB, "Force Corner", _K.FORCE_AND_FOLD, "Force & Fold", _EVERY, _STATS),
+    _specialist("cb_lb_nickel_matcher", _CB, "Nickel Matcher", _K.NICKEL_LOCK, "Nickel Lock", _EVERY, _STATS, power=8),
+    _specialist("cb_lb_underneath_bracket", _CB, "Underneath Bracket", _K.BRACKET, "Bracket", _GAME, _CARDS),
+    _specialist("cb_s_deep_half_corner", _CB, "Deep-Half Corner", _K.DEEP_LOCK, "Deep Lock", _EVERY, _YARDS, cap=8),
+    _specialist("cb_s_trail_corner", _CB, "Trail Corner", _K.BAIT_AND_JUMP, "Bait & Jump", _HALF, _TURNOVERS, interception=0.08),
+    _specialist("s_dline_post_safety", _S, "Post Safety", _K.LAST_LINE, "Last Line", _GAME, _YARDS, distance=5),
+    _specialist("s_dline_blitz_safety", _S, "Blitz Safety", _K.SAFETY_BLITZ, "Safety Blitz", _EVERY, _TURNOVERS, incompletion=0.10, yards=2),
+    _specialist("s_lb_box_safety", _S, "Box Safety", _K.DOWNHILL_FILL, "Downhill Fill", _EVERY, _STATS, power=10),
+    _specialist("s_lb_robber_safety", _S, "Robber Safety", _K.TIP_DRILL, "Tip Drill", _GAME, _TURNOVERS),
+    _specialist("s_cb_boundary_safety", _S, "Boundary Safety", _K.SUDDEN_CHANGE, "Sudden Change", _EVERY, _CARDS, cards=1),
+    _specialist("s_cb_range_safety", _S, "Range Safety", _K.RANGE_DENIAL, "Range Denial", _EVERY, _YARDS, yards=7),
 )
 
 _BASIC_DISPLAY_NAMES = {
@@ -318,7 +308,7 @@ _BASIC_DISPLAY_NAMES = {
 
 BASIC_PLAYER_TYPES = tuple(
     FootballPlayerType(
-        f"basic_{position.value.lower()}", position, _BASIC_DISPLAY_NAMES[position], None, None,
+        f"basic_{position.value.lower()}", position, _BASIC_DISPLAY_NAMES[position], False, None,
         *BASIC_BASE_STATS,
     )
     for position in FootballPosition
@@ -354,7 +344,6 @@ TRANSFER_BASE_STATS: Mapping[
 def _transfer_type(
     type_id: str,
     position: FootballPosition,
-    partner: FootballPosition,
     name: str,
     kind: FootballPlayerPerkKind,
     perk_name: str,
@@ -364,22 +353,22 @@ def _transfer_type(
 ) -> FootballPlayerType:
     power, volatility, stamina = TRANSFER_BASE_STATS[position][_VERY_RARE]
     return FootballPlayerType(
-        type_id, position, name, partner,
-        FootballPlayerPerk(kind, perk_name, limit, effect_type, False, values),
+        type_id, position, name, True,
+        FootballPlayerPerk(kind, perk_name, limit, effect_type, values),
         power, volatility, stamina,
     )
 
 
 # The eight transfer-only (Very Rare) types; never offered in the draft.
 TRANSFER_PLAYER_TYPES = (
-    _transfer_type("transfer_qb_gunslinger", _QB, _WR, "Gunslinger", _K.SHORT_MEMORY, "Short Memory", _GAME, _TURNOVERS),
-    _transfer_type("transfer_rb_home_run_hitter", _RB, _OL, "Home-Run Hitter", _K.SECOND_GEAR, "Second Gear", _GAME, _TURNOVERS, yards=8),
-    _transfer_type("transfer_wr_spotlight_receiver", _WR, _RB, "Spotlight Receiver", _K.SPECTACULAR_GRAB, "Spectacular Grab", _GAME, _TURNOVERS),
-    _transfer_type("transfer_oline_road_grader", _OL, _QB, "Road Grader", _K.PUSH_THE_PILE, "Push the Pile", _HALF, _YARDS, distance=4),
-    _transfer_type("transfer_dline_havoc_end", _DL, _LB, "Havoc End", _K.WRECKING_BALL, "Wrecking Ball", _GAME, _YARDS),
-    _transfer_type("transfer_lb_film_room_backer", _LB, _CB, "Film-Room Backer", _K.FILM_STUDY, "Film Study", _GAME, _STATS),
-    _transfer_type("transfer_cb_pick_six_corner", _CB, _S, "Pick-Six Corner", _K.HOUSE_CALL, "House Call", _GAME, _TURNOVERS),
-    _transfer_type("transfer_s_eraser_safety", _S, _LB, "Eraser Safety", _K.ANGLE_TACKLE, "Angle Tackle", _HALF, _YARDS, yards=10),
+    _transfer_type("transfer_qb_gunslinger", _QB, "Gunslinger", _K.SHORT_MEMORY, "Short Memory", _GAME, _TURNOVERS),
+    _transfer_type("transfer_rb_home_run_hitter", _RB, "Home-Run Hitter", _K.SECOND_GEAR, "Second Gear", _GAME, _TURNOVERS, yards=8),
+    _transfer_type("transfer_wr_spotlight_receiver", _WR, "Spotlight Receiver", _K.SPECTACULAR_GRAB, "Spectacular Grab", _GAME, _TURNOVERS),
+    _transfer_type("transfer_oline_road_grader", _OL, "Road Grader", _K.PUSH_THE_PILE, "Push the Pile", _HALF, _YARDS, distance=4),
+    _transfer_type("transfer_dline_havoc_end", _DL, "Havoc End", _K.WRECKING_BALL, "Wrecking Ball", _GAME, _YARDS),
+    _transfer_type("transfer_lb_film_room_backer", _LB, "Film-Room Backer", _K.FILM_STUDY, "Film Study", _GAME, _STATS),
+    _transfer_type("transfer_cb_pick_six_corner", _CB, "Pick-Six Corner", _K.HOUSE_CALL, "House Call", _GAME, _TURNOVERS),
+    _transfer_type("transfer_s_eraser_safety", _S, "Eraser Safety", _K.ANGLE_TACKLE, "Angle Tackle", _HALF, _YARDS, yards=10),
 )
 TRANSFER_TYPE_IDS = frozenset(item.type_id for item in TRANSFER_PLAYER_TYPES)
 TRANSFER_TYPES_BY_POSITION: Mapping[FootballPosition, FootballPlayerType] = MappingProxyType(
@@ -414,19 +403,12 @@ def _validate_catalog() -> None:
         raise RuntimeError("There must be exactly one transfer-only type per position.")
 
     for position, player_types in PLAYER_TYPES_BY_POSITION.items():
-        specialists = tuple(item for item in player_types if item.partner_position)
-        basics = tuple(item for item in player_types if item.partner_position is None)
+        specialists = tuple(item for item in player_types if item.specialist)
+        basics = tuple(item for item in player_types if not item.specialist)
         if len(specialists) != 6 or len(basics) != 1:
             raise RuntimeError(f"{position.value} must have six specialists and one basic.")
-        expected_partners = next(
-            side for side in _POSITIONS_BY_SIDE if position in side
-        )
-        if any(
-            sum(item.partner_position is partner for item in specialists) != 2
-            for partner in expected_partners
-            if partner is not position
-        ):
-            raise RuntimeError(f"{position.value} must have two specialists per partner.")
+    if not all(item.specialist for item in TRANSFER_PLAYER_TYPES):
+        raise RuntimeError("Transfer-only types must be specialists.")
 
     perk_types = _SPECIALISTS + TRANSFER_PLAYER_TYPES
     for positions in _POSITIONS_BY_SIDE:
@@ -446,10 +428,10 @@ def _validate_catalog() -> None:
     # Basic is the weakest overall even with the spread: the worst roll of any
     # specialist must still beat the best roll of its position's Basic.
     for position, player_types in PLAYER_TYPES_BY_POSITION.items():
-        basic = next(item for item in player_types if item.partner_position is None)
+        basic = next(item for item in player_types if not item.specialist)
         best_basic = prospect_score_range(basic)[1]
         for item in player_types:
-            if item.partner_position is not None and prospect_score_range(item)[0] <= best_basic:
+            if item.specialist and prospect_score_range(item)[0] <= best_basic:
                 raise RuntimeError(
                     f"{item.name} can roll below the best {basic.name}; Basic must be "
                     "the weakest overall."
@@ -460,7 +442,7 @@ def _validate_catalog() -> None:
 def transfer_reference(position: FootballPosition) -> FootballPlayerType:
     """The position's best drafted specialist by overall score (the Transfer base)."""
     return max(
-        (item for item in PLAYER_TYPES_BY_POSITION[position] if item.partner_position is not None),
+        (item for item in PLAYER_TYPES_BY_POSITION[position] if item.specialist),
         key=lambda item: prospect_score(item.base_power, item.base_volatility, item.base_stamina),
     )
 
@@ -633,40 +615,19 @@ def player_from_type(
     )
 
 
-def player_contribution_modifier(
-    player: FootballPlayer,
-    contributing_players: tuple[FootballPlayer, ...],
-    coach_modifier: float,
-) -> float:
-    """Add coach and independent partnership bonuses, with an upper-only cap."""
+def player_contribution_modifier(coach_modifier: float) -> float:
+    """A contributing player's power multiplier: 1 plus the coach's position
+    modifier, with an upper-only cap. Nothing else about the play changes it."""
     if isinstance(coach_modifier, bool) or not isinstance(coach_modifier, (int, float)):
         raise ValueError("Coach modifier must be numeric.")
     if not isfinite(coach_modifier):
         raise ValueError("Coach modifier must be finite.")
-    player_type = (
-        player_type_for_id(player.player_type_id)
-        if player.player_type_id is not None
-        else None
-    )
-    has_partner = (
-        player_type is not None
-        and player_type.partner_position is not None
-        and any(
-            other is not player
-            and other.position is player_type.partner_position
-            for other in contributing_players
-        )
-    )
-    partnership_bonus = PARTNERSHIP_BONUS if has_partner else 0.0
-    return min(
-        MAX_COMBINED_PLAYER_MODIFIER,
-        1.0 + coach_modifier + partnership_bonus,
-    )
+    return min(MAX_COMBINED_PLAYER_MODIFIER, 1.0 + coach_modifier)
 
 
 def coached_player_power(player: FootballPlayer, coach_modifier: float) -> float:
-    """Power with only the coach position modifier (no partnership, fatigue, or scheme)."""
-    return player.power * player_contribution_modifier(player, (player,), coach_modifier)
+    """Power with only the coach position modifier (no fatigue, perks, or scheme)."""
+    return player.power * player_contribution_modifier(coach_modifier)
 
 
 def roll_transfer_stats(
@@ -717,7 +678,7 @@ def transfer_player_type(
     if (
         player_type is None
         or player_type.position is not position
-        or player_type.partner_position is None
+        or not player_type.specialist
         or player_type.type_id in TRANSFER_TYPE_IDS
     ):
         raise ValueError("A Rare Transfer needs a drafted specialist type at that position.")

@@ -563,7 +563,7 @@ def test_shop_upgrade_preserves_specialist_identity_and_perk() -> None:
     assert updated_player.player_type_id == original_player.player_type_id
     updated_type = player_type_for_id(updated_player.player_type_id)
     assert updated_type is original_type
-    assert updated_type.partner_position is original_type.partner_position
+    assert updated_type.specialist is original_type.specialist
     assert updated_type.perk == original_type.perk
 
 

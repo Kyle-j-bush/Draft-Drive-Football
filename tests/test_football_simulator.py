@@ -25,6 +25,7 @@ from src.engine.football_enums import (
     matchup_for_scheme,
     OffensivePlayAction,
 )
+from src.engine.football_coaches import coaches_for_assignment
 from src.engine.football_roster import (
     FootballCoach,
     FootballCoachAssignment,
@@ -302,21 +303,36 @@ def _sim_with_scheme(
     return sim
 
 
+_TYPE_PREFIX = {
+    FootballPosition.QB: "qb", FootballPosition.RB: "rb", FootballPosition.WR: "wr",
+    FootballPosition.O_LINE: "oline", FootballPosition.D_LINE: "dline",
+    FootballPosition.LINEBACKERS: "lb", FootballPosition.CORNERBACKS: "cb",
+    FootballPosition.SAFETIES: "s",
+}
+
+
+def _old_partner_type(position: FootballPosition, partner: FootballPosition, skip=frozenset()):
+    """A specialist that used to partner with ``partner`` (its type ID still names the
+    pair, e.g. ``qb_rb_mesh_reader``)."""
+    prefix = f"{_TYPE_PREFIX[position]}_{_TYPE_PREFIX[partner]}_"
+    return next(
+        item for item in player_types_for_position(position)
+        if item.type_id.startswith(prefix) and item.perk.kind.value not in skip
+    )
+
+
 def _roster_with_mutual_partners(
     team_name: str,
     positions: tuple[FootballPosition, FootballPosition],
     coach_assignment: FootballCoachAssignment,
 ) -> FootballRoster:
+    """Both contributors are specialists that used to be each other's partners."""
     players = dict(_roster(team_name, power=PLAYER_BASE_POWER, stamina=1.0).players)
     # Specialists whose perks change a first-down, first-snap matchup are skipped so
-    # these tests measure only coach and partnership modifiers.
+    # these tests measure only the coach modifiers.
     noisy = {"downhill_fill", "motion_jump", "edge_set", "force_and_fold", "hot_route"}
     for position, partner in (positions, positions[::-1]):
-        player_type = next(
-            item
-            for item in player_types_for_position(position)
-            if item.partner_position is partner and item.perk.kind.value not in noisy
-        )
+        player_type = _old_partner_type(position, partner, noisy)
         players[position] = player_from_type(
             player_type,
             name=f"{team_name} {player_type.name}",
@@ -372,10 +388,11 @@ def test_all_six_play_matchups_use_the_required_positions():
         for scheme in DefensiveSchemeAction
     ],
 )
-def test_partnerships_use_play_and_selected_scheme_contributors(
+def test_former_partners_get_no_partnership_bonus_for_any_play_and_call(
     play: OffensivePlayAction,
     scheme: DefensiveSchemeAction,
 ) -> None:
+    """Each side is two specialists that used to be partners: power is base x coach only."""
     offense_positions, _ = matchup_for_play(play)
     defense_positions, matched_plays = matchup_for_scheme(scheme)
     offense = _roster_with_mutual_partners(
@@ -394,16 +411,20 @@ def test_partnerships_use_play_and_selected_scheme_contributors(
     simulator.select_defensive_scheme(scheme)
     result = simulator.resolve_offensive_play(play).match_events[-1].play_result
 
+    offense_coach, defense_coach = coaches_for_assignment(
+        FootballCoachAssignment("balanced_offense", "balanced_defense"))
+    offense_base = sum(PLAYER_BASE_POWER * (1 + offense_coach.position_modifiers[p]) for p in offense_positions)
+    defense_base = sum(PLAYER_BASE_POWER * (1 + defense_coach.position_modifiers[p]) for p in defense_positions)
     assert result is not None
     assert result.offense_power == pytest.approx(
-        115.0 * (0.96 if play in matched_plays else 1.0)
+        offense_base * (0.96 if play in matched_plays else 1.0)
     )
     assert result.defense_power == pytest.approx(
-        115.0 * (1.12 if play in matched_plays else 1.0)
+        defense_base * (1.12 if play in matched_plays else 1.0)
     )
 
 
-def test_shop_coach_partnership_and_energy_stack_once_before_scheme_modifier() -> None:
+def test_shop_coach_and_energy_stack_once_before_scheme_modifier() -> None:
     offense = _roster_with_mutual_partners(
         "Home",
         (FootballPosition.QB, FootballPosition.RB),
@@ -472,8 +493,10 @@ def test_shop_coach_partnership_and_energy_stack_once_before_scheme_modifier() -
     upgraded_power = 50.0 + qb_upgrade.amount
     assert upgraded_roster.players[FootballPosition.QB].power == upgraded_power
     # The history has no drive starts, so it tires nobody: both players are fresh.
+    coach, _ = coaches_for_assignment(FootballCoachAssignment("pro_style", "balanced_defense"))
     assert result.offense_power == pytest.approx(
-        (upgraded_power * 1.0 * 1.30) + (50.0 * 1.0 * 1.0)
+        upgraded_power * (1 + coach.position_modifiers[FootballPosition.QB])
+        + 50.0 * (1 + coach.position_modifiers[FootballPosition.RB])
     )
 
 
@@ -481,7 +504,7 @@ def test_player_perk_text_does_not_affect_match_resolution() -> None:
     qb_types = tuple(
         item
         for item in player_types_for_position(FootballPosition.QB)
-        if item.partner_position is FootballPosition.RB
+        if item.type_id.startswith("qb_rb_")
     )
     rosters = []
     for player_type in qb_types:

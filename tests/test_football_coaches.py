@@ -798,13 +798,11 @@ def test_ai_generates_a_reproducible_coach_pair_used_by_the_roster() -> None:
         first_roster.players[position] for position in (FootballPosition.O_LINE, FootballPosition.RB)
     )
     assert play_result is not None
-    # The roster's coach modifiers (plus any partnership and flat perk power) set the power.
+    # The roster's coach modifiers (plus any flat perk power) set the power.
     assert play_result.offense_power == pytest.approx(
         sum(
             (player.power + perks.power_delta("offense", player.position))
-            * player_contribution_modifier(
-                player, contributors, offense_profile.position_modifiers[player.position]
-            )
+            * player_contribution_modifier(offense_profile.position_modifiers[player.position])
             for player in contributors
         )
         * (0.96 if perks.counter is None else 1.0)
