@@ -514,8 +514,6 @@ class FootballShop(ShopOffersMixin):
                     MAX_FUTURE_SHOP_AP_BONUS,
                     self._future_shop_ap_bonus + int(effect.magnitude),
                 )
-            if effect.kind is FootballCoachUpgradeKind.BYE_WEEK:
-                self._finished = True
         if new_copy is not None:
             if isinstance(selected.football_card, FootballPlayDefinition) or (
                 selected.bonus_card is not None

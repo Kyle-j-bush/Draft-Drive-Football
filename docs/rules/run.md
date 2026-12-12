@@ -11,8 +11,11 @@ Code: `football_controller.py`, `football_run_state.py`, `football_playoffs.py`,
 
 * Ten regular-season weeks, each after a shop. Three losses end the run immediately
   (FIRED).
-* Wins, losses, and the season history stay regular-season only. A Bye Week may skip a
-  week without adding a win or loss.
+* Wins, losses, and the season history stay regular-season only. A Bye Week, bought in
+  a shop, skips that week when the player finishes the shop: the week is recorded as a
+  BYE without a win or loss, the BYE WEEK screen shows (the run waits on
+  READY_FOR_NEXT_GAME), and its OPEN NEXT WEEK SHOP opens the next week's shop. A week-10
+  bye shows REGULAR SEASON COMPLETE and goes to the bracket ([shop.md](shop.md)).
 
 ## Playoffs
 

@@ -159,6 +159,11 @@ def _variants(finished):
     nine = [_played(n, W if n not in (3, 6) else L) for n in range(1, 10)]
     return {
         ResultVariant.REGULAR: finished,
+        ResultVariant.REGULAR_BYE: _season(
+            finished, FootballRunPhase.READY_FOR_NEXT_GAME,
+            [*nine[:6], FootballSeasonGame(7, BYE)], skipped=(7,),
+            message="Bye Week skipped week 7 without a win or loss. Next up: the shop before week 8.",
+        ),
         ResultVariant.FIRED: _season(
             replace(finished, match=replace(
                 finished.match, team_a_score=17, team_b_score=31,
@@ -193,6 +198,9 @@ def test_each_variant_has_its_banner_and_primary_action(finished) -> None:
     after_qf = states[ResultVariant.PLAYOFF_WIN].playoffs
     expected = {
         ResultVariant.REGULAR: ("WIN", OPEN_NEXT_SHOP, "shop", "NEXT UP · SHOP BEFORE WEEK 2"),
+        ResultVariant.REGULAR_BYE: (
+            "BYE WEEK", OPEN_NEXT_SHOP, "shop", "WEEK 7 SKIPPED  ·  4-2  ·  NEXT UP · SHOP BEFORE WEEK 8",
+        ),
         ResultVariant.FIRED: ("FIRED", RETURN_TO_MENU, "menu", "RUN OVER · 3 LOSSES  ·  FINAL RECORD 1-3"),
         ResultVariant.SEASON_COMPLETE: (
             "PLAYOFFS", VIEW_PLAYOFF_BRACKET, "bracket",
@@ -225,7 +233,7 @@ def test_each_variant_has_its_banner_and_primary_action(finished) -> None:
         assert calls == [call]
         labels = [button.label for button in buttons]
         assert ("PAUSE" in labels) is (
-            variant in (ResultVariant.REGULAR, ResultVariant.SEASON_COMPLETE,
+            variant in (ResultVariant.REGULAR, ResultVariant.REGULAR_BYE, ResultVariant.SEASON_COMPLETE,
                         ResultVariant.BYE_WEEK, ResultVariant.PLAYOFF_WIN)
         )
         assert (VIEW_BRACKET in labels) is (
@@ -286,6 +294,24 @@ def test_bye_week_marker_never_shows_previous_game_score_or_stats(finished) -> N
     assert not any(text.endswith(" yd") for text in texts)
     assert any("without a match result" in text for text in texts)
     assert "BYE" in texts  # game-10 tile
+
+
+def test_mid_season_bye_week_screen_keeps_the_record_and_opens_the_next_shop(finished) -> None:
+    state = _variants(finished)[ResultVariant.REGULAR_BYE]
+    assert state.match is not None and state.match.final_result.team_a_score == 31
+    buttons, texts, records, calls, _view = _draw(state)
+    assert "WEEK 07" in texts and " · BYE WEEK" in texts and "REGULAR SEASON" in texts
+    assert "REGULAR SEASON COMPLETE" not in texts
+    assert "NO GAME PLAYED" in texts and "4-2" in texts and "6 GAMES PLAYED" in texts
+    assert "31" not in texts and "TEAM STATS" not in texts and "WIN" not in texts
+    assert "BYE" in texts and "WK7" in texts  # the week-7 tile reads BYE
+    assert "1 MORE ENDS THE RUN" in texts  # two losses: the loss meter and its note stay
+    assert any("shop before week 8" in text for text in texts)
+    assert [button.label for button in buttons] == [OPEN_NEXT_SHOP, "PAUSE"]
+    buttons[0].action()
+    assert calls == ["shop"]
+    for text, rect, container in records:
+        assert container.contains(rect), (text, rect, container)
 
 
 def test_earlier_bye_appears_in_tracker(finished) -> None:

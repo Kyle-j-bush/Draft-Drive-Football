@@ -82,6 +82,8 @@ class FootballGameControllerState:
     losses: int
     games_played: int = 0
     skipped_games: tuple[int, ...] = ()
+    # Bye Week is bought in this shop: Finish Shop skips the week instead of a match.
+    bye_week_pending: bool = False
     transition_message: str | None = None
     player_appearances: Mapping[FootballPosition, FootballPlayerAppearance] = field(
         default_factory=lambda: MappingProxyType({})

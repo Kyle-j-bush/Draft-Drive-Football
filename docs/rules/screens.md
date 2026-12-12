@@ -30,7 +30,8 @@ pixels):
   ("NEED 2 MORE AP", the expiry hint, the removal banner) have no whistle.
 * **Run tracker** (`run_tracker.py`): coach pick, draft, shop, results, and bracket, never
   the match. Draft, 10 weeks, 3 playoff rounds; only the current stop is labeled; wins
-  green, losses red, a skipped Bye Week neutral, future dim. Read from run state only.
+  green, losses red, a skipped Bye Week neutral (also the current week while a bought
+  Bye Week waits for Finish Shop), future dim. Read from run state only.
 
 ## Coach pick and player draft
 
@@ -80,11 +81,15 @@ color of the family they stop, full words, no sample data).
 
 * **Header:** SHOP and "<TEAM> · WEEK N · DAY N" left; the big run tracker (`big=True`)
   centered; the rival box (helmet, red frame, "NEXT UP · WEEK 01" over "VS <RIVAL>"); the
-  yellow AP wallet; PAUSE [ESC] top right.
+  yellow AP wallet; PAUSE [ESC] top right. While a Bye Week is pending the rival box is
+  gray with no helmet: "WEEK 07 · BYE WEEK" over "NEXT SHOP: WEEK 08" ("NEXT: PLAYOFFS"
+  in week 10).
 * **Bottom bar:** NEXT DAY with its whistle price, PLAYBOOK, the note spot, and the yellow
   FINISH SHOP / START MATCH with the play arrow. The note spot shows a transition or error
   message first, else the first-visit shop tip, else the orange "UNSPENT AP EXPIRES AT
-  KICKOFF" hint; the hint returns once the tip is dismissed.
+  KICKOFF" hint; the hint returns once the tip is dismissed. While a Bye Week is pending
+  the button reads "FINISH SHOP / SKIP TO WEEK 8" ("SKIP TO PLAYOFFS" in week 10), whole in
+  the pixel font, and the hint "UNSPENT AP IS LOST WHEN YOU FINISH".
 * **Cards:** the hovered or keyboard-focused shop or Playbook card is raised 6 game pixels
   with a yellow frame and the still arrow; its pointer area covers both heights. Other
   cards keep their rarity frame. A price button is yellow when you can buy, gray (like a
@@ -156,8 +161,10 @@ length. The champion screen draws them before its glow and confetti, so they hol
   `football_coach_perks.py`).
 * The Depth Chart keeps pending upgrades separate from permanent modified stats.
 * Depth Chart card backs never drop content: overflow scrolls inside the card.
-* The result screen's score count-up never blocks its button. A Bye Week in week 10 never
-  shows the previous match or a made-up score.
+* The result screen's score count-up never blocks its button. A Bye Week never shows the
+  previous match or a made-up score: its BYE WEEK screen ("WEEK 07 · BYE WEEK", the record,
+  NO GAME PLAYED, the tracker tile as BYE) leads to OPEN NEXT WEEK SHOP, or in week 10
+  reads REGULAR SEASON COMPLETE and leads to the bracket.
 * Result stat bars use each team's color only: yours on your side, the rival's on theirs
   (no run/pass colors). Team names on the result, bracket, and champion screens wrap
   whole, never shortened.

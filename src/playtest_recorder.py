@@ -13,7 +13,7 @@ Time is split into **active** time (counted only while the window has focus,
 no pause menu is open, and there was input in the last ``IDLE_SECONDS``) and
 raw **wall** time (everything while the run screen is showing). A run is cut
 into segments (the draft, each shop visit, each match with its result screen,
-a week-10 Bye Week result); each closed segment is one event. When the app
+a Bye Week's BYE WEEK screen); each closed segment is one event. When the app
 closes mid-segment, ``session_end`` stores the open segment's partial totals so
 a resumed run continues them in the same file.
 """
@@ -152,7 +152,7 @@ def segment_key(state: FootballGameControllerState, activity: str) -> tuple[str,
         return "shop", state.game_number
     if activity in MATCH_ACTIVITIES:
         if state.game_number in state.skipped_games:
-            return "bye", state.game_number  # the week-10 Bye Week result
+            return "bye", state.game_number  # a Bye Week's BYE WEEK screen
         return "match", state.game_number
     return None
 
@@ -238,8 +238,8 @@ def decision_kind(old: FootballGameControllerState, new: FootballGameControllerS
 
 
 def _shop_decision_kind(old: FootballShopState, new: FootballShopState | None) -> str:
-    if new is None or new.game_number != old.game_number:
-        return "buy"  # a Bye Week ends the visit
+    if new is None:
+        return "buy"
     if new.finished and not old.finished:
         return "finish_shop"
     if new.day != old.day:
@@ -422,18 +422,7 @@ class PlaytestRecorder:
         totals = segment.shop
         if totals.get("ap_start") is None:
             totals["ap_start"] = old.remaining_ap
-        same_visit = new is not None and new.game_number == old.game_number
-        if not same_visit:
-            # A Bye Week ended this visit and the next one opened: compare coach upgrades.
-            totals["ap_left"] = old.remaining_ap
-            totals["finished"] = True
-            owned = {card.card_id for card in old.owned_coach_upgrades}
-            for card in (new.owned_coach_upgrades if new is not None else ()):
-                if card.card_id not in owned:
-                    totals["purchases"].append(_card_entry(card))
-                    totals["coach_upgrades"].append(card.card_id)
-                    totals["ap_spent"] += card.cost
-                    totals["ap_left"] = max(0, old.remaining_ap - card.cost)
+        if new is None or new.game_number != old.game_number:
             return
         spent = max(0, old.remaining_ap - new.remaining_ap)
         totals["ap_spent"] += spent

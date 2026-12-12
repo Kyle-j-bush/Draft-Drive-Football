@@ -180,6 +180,36 @@ def test_every_shop_offer_and_upgrade_is_whole(tmp_path: Path) -> None:
     assert len(position_heights) == 1, position_heights
 
 
+@pytest.mark.usefixtures("tips_seen")
+@pytest.mark.parametrize("week", (7, 9, 10))
+def test_bye_week_shop_box_hint_and_finish_are_whole(tmp_path: Path, week: int) -> None:
+    """With Bye Week pending: the gray box, the hint, and the main button's
+    "FINISH SHOP / SKIP TO ..." whole in the pixel font inside the bottom bar."""
+    from src.ui.football_shop_view import BYE_HINT, FINISH_RECT, bye_finish_label, bye_rival_lines
+    from src.ui.football_ui_kit import plain_font
+    from src.ui.style import TEXT_16, TEXT_18
+    from test_football_shop_screens import _draw
+
+    desktop = _long_shop(tmp_path)
+    screen = desktop.run_screen
+    screen.state = replace(screen.state, game_number=week, bye_week_pending=True,
+                           shop=replace(screen.state.shop, game_number=week))
+    with text_audit() as records:
+        _draw(desktop)
+    texts = _assert_records_whole(records, week)
+    finish = bye_finish_label(week)
+    top, bottom = bye_rival_lines(week)
+    assert {top, bottom, BYE_HINT, finish} <= set(texts)
+    assert finish.endswith("PLAYOFFS" if week == 10 else f"WEEK {week + 1}")
+    assert bottom == ("NEXT: PLAYOFFS" if week == 10 else f"NEXT SHOP: WEEK {week + 1:02d}")
+    heights = {text: drawn.height for text, drawn, _c in records}
+    assert heights[finish] == plain_font(TEXT_18).get_height()
+    for text in (top, bottom, BYE_HINT):
+        assert heights[text] == plain_font(TEXT_16).get_height(), text
+    drawn = next(rect for text, rect, _c in records if text == finish)
+    assert FINISH_RECT.contains(drawn)
+
+
 @pytest.mark.slow
 @pytest.mark.usefixtures("tips_seen")
 def test_every_transfer_card_and_its_confirm_popup_are_whole(tmp_path: Path) -> None:
@@ -676,7 +706,7 @@ def test_result_bracket_and_champion_are_whole_with_long_names(finished, team) -
             state = replace(state, playoffs=_with_rivals(state.playoffs))
         _buttons, _texts, records, _calls, _view = draw_result(state)
         texts = _assert_records_whole(records, variant)
-        if variant is not ResultVariant.BYE_WEEK:
+        if variant not in (ResultVariant.BYE_WEEK, ResultVariant.REGULAR_BYE):  # no match drawn
             assert rival.upper() in " ".join(texts), (variant, texts)
         if state.playoffs is not None:
             with text_audit() as records:

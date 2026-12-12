@@ -72,6 +72,14 @@ def test_wins_losses_and_a_bye_week_each_have_their_own_mark(desktop) -> None:
         assert tuple(color)[:3] in row
 
 
+def test_a_pending_bye_week_marks_the_current_week_as_a_bye(desktop) -> None:
+    state = _with_history(desktop.run_screen.state, (W, L, W), game=4)
+    assert run_stops(state)[4].status == FUTURE
+    stops = run_stops(replace(state, bye_week_pending=True))
+    assert [stop.status for stop in stops[:6]] == [DONE, WIN, LOSS, WIN, BYE, FUTURE]
+    assert stops[4].current and stops[4].label == "WK 4"
+
+
 def test_playoff_rounds_read_the_bracket(desktop) -> None:
     class Game:
         def __init__(self, decided, winner):

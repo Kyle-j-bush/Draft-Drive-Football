@@ -288,11 +288,12 @@ def test_bye_week_shop_purchase_is_atomic_and_preserves_run_assets() -> None:
     shop.unlock_slot(FootballShopSection.COACH_UPGRADES, 1)
     remaining_before_bye = shop.remaining_ap
     shop.buy_card(FootballShopSection.COACH_UPGRADES, bye_week.card_id)
-    assert shop.finished
+    # Buying it no longer ends the visit: the rest of the AP stays spendable.
+    assert not shop.finished
     assert shop.remaining_ap == remaining_before_bye - bye_week.cost
     assert shop.state.owned_coach_upgrades == (bye_week,)
-    with pytest.raises(ValueError, match="finished"):
-        shop.move_to_next_day()
+    shop.move_to_next_day()
+    shop.finish()
 
     next_visit = shop.open_next_visit(8)
     assert next_visit.remaining_ap == ACTION_POINT_BUDGET
@@ -1226,21 +1227,30 @@ def test_bye_week_skips_a_game_without_match_or_ai_rng_and_run_finishes_after_ni
     match_rng_before = controller._match_seed_rng.getstate()
     ai_rng_before = controller._ai._rng.getstate()
     prior_match = controller.state.match
-    skipped = controller.buy_shop_card(
+    bought = controller.buy_shop_card(
         FootballShopSection.COACH_UPGRADES, "bye_week"
     )
+    assert bought.phase is FootballRunPhase.PRE_MATCH_SHOP
+    assert bought.bye_week_pending and bought.game_number == 7
+    assert bought.skipped_games == () and not bought.shop.finished
 
-    assert skipped.phase is FootballRunPhase.PRE_MATCH_SHOP
-    assert skipped.game_number == 8
+    skipped = controller.finish_shop()
+    assert skipped.phase is FootballRunPhase.READY_FOR_NEXT_GAME
+    assert not skipped.bye_week_pending
+    assert skipped.game_number == 7
     assert skipped.games_played == 6
     assert skipped.skipped_games == (7,)
     assert (skipped.wins, skipped.losses) == (6, 0)
-    assert skipped.shop is not None and skipped.shop.remaining_ap == ACTION_POINT_BUDGET
     assert skipped.match is prior_match
     assert "skipped week 7" in (skipped.transition_message or "")
     assert controller._match_seed_rng.getstate() == match_rng_before
     assert controller._ai._rng.getstate() == ai_rng_before
-    assert skipped.shop.section(FootballShopSection.COACH_UPGRADES).slots[0].card is None
+
+    opened = controller.enter_next_shop()
+    assert opened.phase is FootballRunPhase.PRE_MATCH_SHOP and opened.game_number == 8
+    assert opened.shop is not None and opened.shop.remaining_ap == ACTION_POINT_BUDGET
+    assert opened.transition_message is None
+    assert opened.shop.section(FootballShopSection.COACH_UPGRADES).slots[0].card is None
 
     for game_number in range(8, 11):
         assert controller.state.game_number == game_number
@@ -1273,9 +1283,9 @@ def test_bye_week_on_game_ten_reaches_the_playoffs_without_a_fake_result(monkeyp
     ai_rng_before = controller._ai._rng.getstate()
     prior_match = controller.state.match
 
-    final = controller.buy_shop_card(
-        FootballShopSection.COACH_UPGRADES, "bye_week"
-    )
+    controller.buy_shop_card(FootballShopSection.COACH_UPGRADES, "bye_week")
+    assert controller.state.bye_week_pending
+    final = controller.finish_shop()
     assert final.phase is FootballRunPhase.READY_FOR_NEXT_GAME
     assert final.playoffs is not None and final.playoffs.human_seed == 1
     assert final.playoff_round is None

@@ -33,7 +33,7 @@ from src.persistence.playtest_log import (
 )
 from src.persistence.run_save import RUN_FILE_NAME, RunSaveStore
 from src.playtest_recorder import (
-    IDLE_SECONDS, OFFENSE_CALL, PAUSED, SHOP, ActiveClock, PlaytestRecorder,
+    IDLE_SECONDS, OFFENSE_CALL, PAUSED, RESULT_SCREEN, SHOP, ActiveClock, PlaytestRecorder,
 )
 from src.playtest_settings import (
     PLAYTEST_LOG_KEY, load_playtest_log_enabled, save_playtest_log_enabled,
@@ -326,6 +326,52 @@ def test_recorder_splits_time_and_ignores_pause(tmp_path: Path) -> None:
     assert shop["active_seconds"] == 31
     assert shop["wall_seconds"] == 331
     assert shop["decisions"] == {"finish_shop": 1}
+
+
+def test_bye_week_purchase_and_skip_are_logged(tmp_path: Path) -> None:
+    """Buying Bye Week is a shop purchase; Finish Shop closes the visit and the BYE
+    WEEK screen is its own "bye" segment."""
+    from src.engine.football_shop_models import FootballShopSection
+
+    clock = FakeClock()
+    controller = new_controller(9)
+    rng = random.Random(2)
+    while controller.state.phase is not FootballRunPhase.PRE_MATCH_SHOP:
+        step(controller, rng)
+    log = PlaytestLogFile(tmp_path / "log.jsonl")
+    recorder = PlaytestRecorder.start(log, False, controller.run_id, controller.state,
+                                      source="new", now=clock)
+    shop = controller._shop
+    section = FootballShopSection.COACH_UPGRADES
+    card = next(c for c in shop._catalogs[section] if c.card_id == "bye_week")
+    shop._unlocked_slots[section] = 1  # placed directly: coach slots open after week 3
+    shop._offers[section][:1] = [card]
+    recorder.observe(controller.state, SHOP)
+    for action in (lambda: controller.buy_shop_card(section, card.card_id),
+                   controller.move_to_next_day, controller.finish_shop):
+        old = controller.state
+        action()
+        recorder.decision(old, controller.state)
+        clock.now += 2
+        recorder.note_input()
+        recorder.observe(controller.state, SHOP if controller.state.shop.finished is False
+                         else RESULT_SCREEN)
+    assert controller.state.skipped_games == (1,)
+    old = controller.state
+    controller.enter_next_shop()
+    recorder.decision(old, controller.state)
+    recorder.observe(controller.state, SHOP)
+    events = log.events()
+    visit = next(e for e in events if e["event"] == "shop")
+    assert visit["week"] == 1 and visit["finished"]
+    assert visit["coach_upgrades"] == ["bye_week"]
+    assert {"card_id": "bye_week", "section": "coach_upgrades", "cost": 6,
+            "rarity": "very_rare"} in visit["purchases"]
+    assert visit["decisions"] == {"buy": 1, "next_day": 1, "finish_shop": 1}
+    assert visit["ap_spent"] == 7 and visit["ap_wasted"] == visit["ap_left"]
+    bye = next(e for e in events if e["event"] == "bye")
+    assert bye["week"] == 1 and bye["label"] == "WEEK 01"
+    assert bye["decisions"] == {"open_next_shop": 1}
 
 
 # -- resume, failures, privacy, and gameplay identity -----------------------------------

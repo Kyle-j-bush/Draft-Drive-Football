@@ -1,9 +1,10 @@
 """Full-screen post-game result: scoreboard hero, verdict ribbon, team stats, season tracker.
 
 Layout on the 1280x720 logical surface (see ``HEADER`` .. ``FOOTER``). One layout
-serves every result: a regular-season win or loss, Run Over (third loss), the
-end of the regular season after week 10 (or its Bye Week, which never shows the
-previous match's score or stats), a playoff win, a playoff loss (Eliminated),
+serves every result: a regular-season win or loss, a Bye Week skip (no score or
+stats; OPEN NEXT WEEK SHOP), Run Over (third loss), the end of the regular season
+after week 10 (or its Bye Week, which never shows the previous match's score or
+stats), a playoff win, a playoff loss (Eliminated),
 and the championship. From week 10 on, the season panel adds the playoff path.
 The schedule slot is a week (a Bye Week skips one), so the tracker tiles read
 WK1-WK10; "game" means a single match (``N GAMES PLAYED``, ``NO GAME PLAYED``).
@@ -119,6 +120,7 @@ SECONDARY_RECT = pygame.Rect(FOOTER.left, FOOTER.top, 220, 48)
 
 class ResultVariant(Enum):
     REGULAR = "regular"
+    REGULAR_BYE = "regular_bye"  # a Bye Week skipped weeks 1-9
     FIRED = "fired"
     SEASON_COMPLETE = "season_complete"
     BYE_WEEK = "bye_week"
@@ -126,6 +128,9 @@ class ResultVariant(Enum):
     ELIMINATED = "eliminated"
     CHAMPION = "champion"
 
+
+# A skipped week: no match score or stats, the record unchanged.
+BYE_VARIANTS = frozenset({ResultVariant.REGULAR_BYE, ResultVariant.BYE_WEEK})
 
 # Variants whose primary button opens the bracket before the next playoff shop.
 BRACKET_NEXT_VARIANTS = frozenset({
@@ -147,6 +152,8 @@ def result_variant(state: FootballGameControllerState) -> ResultVariant:
             if state.game_number in state.skipped_games:
                 return ResultVariant.BYE_WEEK
             return ResultVariant.SEASON_COMPLETE
+        if state.game_number in state.skipped_games:
+            return ResultVariant.REGULAR_BYE
         return ResultVariant.REGULAR
     raise RuntimeError(f"No result screen for phase {state.phase!r}.")
 
@@ -221,7 +228,7 @@ class FootballResultView:
     ) -> list[Button]:
         variant = result_variant(state)
         match: FootballMatchState | None = None
-        if variant is not ResultVariant.BYE_WEEK:
+        if variant not in BYE_VARIANTS:
             match = state.match
             if match is None or match.final_result is None:
                 raise RuntimeError("A season result requires the completed match result.")
@@ -248,7 +255,7 @@ class FootballResultView:
             self._draw_key_hint(surface)
         pixel.draw_stars(surface)
 
-        if variant is ResultVariant.REGULAR:
+        if variant in (ResultVariant.REGULAR, ResultVariant.REGULAR_BYE):
             buttons: list[Button] = [
                 main_button(OPEN_NEXT_SHOP, self.open_next_shop, PRIMARY_RECT),
                 Button("PAUSE", self.request_exit, PAUSE_RECT, variant="run-pause"),
@@ -301,6 +308,7 @@ class FootballResultView:
         pixel.rect(surface, YEL_DK, (HEADER.left, game.bottom, tail_rect.right - HEADER.left - 4, 4))
         stage = {
             ResultVariant.REGULAR: "REGULAR SEASON",
+            ResultVariant.REGULAR_BYE: "REGULAR SEASON",
             ResultVariant.FIRED: "SEASON OVER",
             ResultVariant.SEASON_COMPLETE: "REGULAR SEASON COMPLETE",
             ResultVariant.BYE_WEEK: "REGULAR SEASON COMPLETE",
@@ -442,6 +450,10 @@ class FootballResultView:
         elif variant is ResultVariant.BYE_WEEK:
             stamp, tone = "BYE WEEK", MATCH_MUTED
             line = f"WEEK {state.game_number} SKIPPED  ·  {record}  ·  {seed}  ·  {next_up}"
+        elif variant is ResultVariant.REGULAR_BYE:
+            stamp, tone = "BYE WEEK", MATCH_MUTED
+            line = (f"WEEK {state.game_number} SKIPPED  ·  {record}  ·  "
+                    f"NEXT UP · SHOP BEFORE WEEK {state.game_number + 1}")
         elif variant is ResultVariant.PLAYOFF_WIN:
             stamp, tone, gold = "ADVANCES", MATCH_GOLD, True
             assert state.playoff_round is not None
@@ -557,6 +569,9 @@ class FootballResultView:
         message = state.transition_message or (
             "Bye Week skipped week 10 without a score or win/loss. "
             "The regular season is complete: on to the playoffs."
+            if state.game_number >= 10 else
+            f"Bye Week skipped week {state.game_number} without a win or loss. "
+            f"Next up: the shop before week {state.game_number + 1}."
         )
         blit_wrapped(surface, message, pygame.Rect(STATS.left + 60, STATS.top + 156, STATS.width - 120, 110),
                      (TEXT_17, TEXT_16, TEXT_15, TEXT_14), MATCH_MUTED, max_lines=4)
@@ -614,7 +629,7 @@ class FootballResultView:
             cx, cy = strike.center
             pygame.draw.line(surface, ink, (cx - 7, cy - 7), (cx + 7, cy + 7), STROKE_4)
             pygame.draw.line(surface, ink, (cx - 7, cy + 7), (cx + 7, cy - 7), STROKE_4)
-        if variant in (ResultVariant.REGULAR, ResultVariant.FIRED):
+        if variant in (ResultVariant.REGULAR, ResultVariant.REGULAR_BYE, ResultVariant.FIRED):
             note = {0: "3 LOSSES ENDS THE RUN", 1: "2 MORE ENDS THE RUN",
                     2: "1 MORE ENDS THE RUN"}.get(state.losses, "RUN OVER")
             note_box = pygame.Rect(strikes_left + 3 * 52 + 4, strikes_y - 10,

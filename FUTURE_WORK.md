@@ -110,8 +110,57 @@ a 10-week run plus 3 playoff rounds) are settled in each step's questions.
     smoothed sprite (only the menu's is whole-pixel art); the Settings name
     field opens focused, so its caret blink wakes a frame every 530 ms; a help
     bar line too long for the bar still scrolls.
+
+New content and the Bye Week fix (agreed 2026-12-12): the user found today's
+plays, perks, and upgrades bland and partners confusing. Brainstormed from
+Magic: The Gathering, Star Wars Unlimited, Slay the Spire, and Super Auto Pets;
+every picked card, value, rarity, and decision is in
+[docs/content-ideas.md](docs/content-ideas.md). It comes before the retune so
+step 23 tunes and playtests the final content once. Each step is its own
+prompt with a question round first, and covers the engine rule, card and perk
+text, the rules file, How to Play where it teaches the idea, the AI using and
+buying it, the blind estimate for plays, the secret-defense rule for calls,
+tests, and a real-window check. Values are first guesses; step 23 tunes them.
+22A. [x] Bye Week waits for Finish Shop (small; done 2026-12-12). Buying it
+    locks it in and you keep shopping (Next Day included); the header box turns
+    gray ("WEEK 07 · BYE WEEK" over "NEXT SHOP: WEEK 08"), the tracker marks the
+    week as a bye, the hint reads "UNSPENT AP IS LOST WHEN YOU FINISH", and the
+    main button "FINISH SHOP / SKIP TO WEEK 8" (or "SKIP TO PLAYOFFS"). Finish
+    records the BYE (no win or loss; pending next-match upgrades stay; unspent
+    AP is lost) and shows the BYE WEEK result screen, whose OPEN NEXT WEEK SHOP
+    opens the next shop; a week-10 bye keeps the REGULAR SEASON COMPLETE screen
+    and the bracket. "Bye pending" is derived (Bye Week owned, no week skipped),
+    so no save-format change. The footer's FINISH button is 64 px wider (the
+    note spot 64 px narrower) so the longest label fits the pixel font.
+    Rules in [docs/rules/shop.md](docs/rules/shop.md),
+    [docs/rules/run.md](docs/rules/run.md), and
+    [docs/rules/screens.md](docs/rules/screens.md). Left over: none.
+22B. [ ] Remove partner players (large). Drop the +10% partnership power,
+    every partner line (draft, Depth Chart, player popup, Transfer cards, How
+    to Play), and the AI draft's partner logic. The 19 perks that need the
+    partner ("WITH LB") become always-on, weaker where needed, or are marked
+    for 22C; the user approves the list first.
+22C. [ ] Replace the hardest-to-read player perks (large; after 22B). Rank
+    today's perks by how hard they are to read; the user picks which go. The
+    7 new in-game perks replace them on existing player types, with base
+    stats to match.
+22D. [ ] Easy card cycles: 36 new plays and defense calls (large, repetitive).
+    One for each family: later downs, two-minute, red-zone, and comeback
+    plays; strong early in the drive and 3rd-down calls.
+22E. [ ] Medium card cycles: 30 new plays and defense calls (large; after
+    22D). Grows each time you run it; punishes repeats, stays up, stronger
+    when they convert, and tires the rival calls.
+22F. [ ] Replace the 5 flattest coach upgrades (medium). Rank today's 18; the
+    user picks 5 to swap for: when you're behind, protects tired players,
+    4th-down coach, switches on with the deck, and rewards variety.
+22G. [ ] Run-long perks and card upgrades (large; last, after 22C and 22D).
+    The better-with-every-touchdown and grows-each-week perks, plus the
+    power and no-tire card upgrades sold in Plays & Schemes. Saved, so a
+    schema bump and migration.
+22D and 22F depend on nothing else and could run in parallel sessions.
+
 23. [ ] Difficulty retune and playtests (the old step 7 items). Re-measure
-    after steps 9-16, retune the rival offsets toward the greedy stand-in
+    after steps 9-16 and 22A-22G, retune the rival offsets toward the greedy stand-in
     winning about 75 / 60 / 45%, then a full Standard and a full Hard run
     with the playtest log on ([docs/playtest-checklist.md](docs/playtest-checklist.md)).
     The second playtest won the title on Standard, so Standard likely needs
@@ -152,7 +201,7 @@ a 10-week run plus 3 playoff rounds) are settled in each step's questions.
     upgrade look, coach pairs sharing a coach
     (whatever the reskin, steps 18-22, did not already cover).
 28. [ ] More content: plays and schemes, coach upgrades, group upgrades,
-    saving AP between shops.
+    saving AP between shops (the brainstormed cards moved to steps 22A-22G).
 29. [ ] Release prep: Steam Cloud and the remaining small decisions.
 30. [ ] Player-vs-player: saved team snapshots played by the AI, a shared
     store, and matching by week and strength (needs the final AI from steps

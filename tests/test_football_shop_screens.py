@@ -35,7 +35,8 @@ from src.ui import (
 from src.ui.football_coach_upgrade_details import COACH_UPGRADE_SHORT_LINES
 from src.ui.football_inspect import HOVER_DELAY_MS
 from src.ui.football_shop_card_paint import ShopCardButton
-from src.ui.football_shop_view import SHORT_HINT
+from src.ui.football_shop_view import BYE_HINT, SHORT_HINT
+from src.ui.run_tracker import run_stops
 from src.ui.football_ui_kit import rarity_color, text_audit
 from src.ui.style import RARITY_COLORS
 
@@ -374,13 +375,44 @@ def test_coach_unlock_and_bye_week_through_shop_router(
     assert bye.label == "6 AP" and bye.purchasable
     for _ in range(2):
         _click(desktop, bye.hit_rect.center)
+    # Bought and locked in, but the shop stays open with the rest of the AP.
     state = controller.state
-    assert state.game_number == 8 and state.skipped_games == (7,)
-    assert state.wins == 6 and state.losses == 0 and state.shop.remaining_ap == 12
+    assert state.phase is FootballRunPhase.PRE_MATCH_SHOP and state.bye_week_pending
+    assert state.game_number == 7 and state.skipped_games == ()
+    assert state.shop.remaining_ap == 12 - 4 - 6 and not state.shop.finished
     records = _texts(desktop)
-    joined = " ".join(text for text, _r, _c in records)
-    assert "Bye Week skipped week 7" in joined
+    texts = [text for text, _r, _c in records]
+    assert {"WEEK 07 · BYE WEEK", "NEXT SHOP: WEEK 08", BYE_HINT} <= set(texts)
+    assert SHORT_HINT not in texts and not any(text.startswith("NEXT UP") for text in texts)
+    assert "FINISH SHOP / SKIP TO WEEK 8" in {b.label for b in desktop.run_screen.buttons}
+    assert "FINISH SHOP / START MATCH" not in {b.label for b in desktop.run_screen.buttons}
+    assert run_stops(state)[7].status == "bye" and run_stops(state)[7].current
     _assert_text_fits(records)
+
+    _activate(desktop, "NEXT DAY · 1 AP")  # Next Day still works while the bye is pending
+    state = controller.state
+    assert state.shop.day == 2 and state.shop.remaining_ap == 1 and state.bye_week_pending
+
+    _activate(desktop, "FINISH SHOP / SKIP TO WEEK 8")
+    state = controller.state
+    assert state.phase is FootballRunPhase.READY_FOR_NEXT_GAME and not state.bye_week_pending
+    assert state.game_number == 7 and state.skipped_games == (7,)
+    assert (state.wins, state.losses, state.games_played) == (6, 0, 6)
+    records = _texts(desktop)
+    texts = [text for text, _r, _c in records]
+    assert "WEEK 07" in texts and " · BYE WEEK" in texts and "REGULAR SEASON" in texts
+    assert "NO GAME PLAYED" in texts and "6-0" in texts
+    assert any("WEEK 7 SKIPPED" in text and "SHOP BEFORE WEEK 8" in text for text in texts)
+    assert "OPEN NEXT WEEK SHOP" in {b.label for b in desktop.run_screen.buttons}
+    _assert_text_fits(records)
+
+    _activate(desktop, "OPEN NEXT WEEK SHOP")
+    state = controller.state
+    assert state.phase is FootballRunPhase.PRE_MATCH_SHOP and state.game_number == 8
+    assert state.shop.remaining_ap == 12 and state.transition_message is None
+    texts = [text for text, _r, _c in _texts(desktop)]
+    assert "NEXT UP · WEEK 08" in texts and SHORT_HINT in texts
+    assert "FINISH SHOP / START MATCH" in {b.label for b in desktop.run_screen.buttons}
 
 
 def test_coach_cards_show_portrait_name_and_short_line_only(tmp_path: Path, monkeypatch) -> None:
@@ -1209,6 +1241,8 @@ def test_week_labels_follow_the_schedule_after_an_earlier_bye_week(
                if isinstance(b, ShopCardButton) and b.card_id == "bye_week")
     for _ in range(2):
         _click(desktop, bye.hit_rect.center)
+    _activate(desktop, "FINISH SHOP / SKIP TO WEEK 8")
+    _activate(desktop, "OPEN NEXT WEEK SHOP")
     state = controller.state
     assert (state.game_number, state.games_played, state.skipped_games) == (8, 6, (7,))
 

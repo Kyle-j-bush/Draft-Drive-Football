@@ -74,10 +74,17 @@ button; Enter, Esc, or a click outside closes it.
 * The two +1 future-shop AP upgrades stack to +2 AP and apply only to later shops in the
   same run. They are not offered in the championship shop (week 13), since no later shop
   remains.
-* Bye Week is Very Rare (so from the shop before week 7) and costs 6 AP. It is a one-time
-  skip: it ends the current shop and skips that regular-season week's game without a
-  result or record change. Never offered in a playoff shop. Skipping week 10 ends the
-  regular season and seeds the bracket without creating a match.
+* Bye Week is Very Rare (so from the shop before week 7) and costs 6 AP, once per run.
+  Buying it locks it in (no refund or undo) and the shop stays open: the rest of the AP,
+  Next Day included, can still be spent. Finish Shop then skips that regular-season week's
+  game without a result or record change (unspent AP is lost, as at kickoff; pending
+  next-match player upgrades stay) and shows the BYE WEEK screen, whose OPEN NEXT WEEK
+  SHOP opens the next week's shop. Never offered in a playoff shop. Skipping week 10 ends
+  the regular season and seeds the bracket without creating a match.
+* "Bye pending" is not saved: it is derived (Bye Week owned and no week skipped yet), so
+  a run saved mid-shop restores with it pending and older saves load unchanged. The
+  shop's header box, tracker dot, hint, and main button show it
+  ([screens.md](screens.md#shop-depth-chart-and-playbook)).
 
 Effect math:
 

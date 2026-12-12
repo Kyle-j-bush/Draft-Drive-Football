@@ -174,6 +174,7 @@ class FootballGameController(ControllerSaveMixin):
             losses=self._losses,
             games_played=self._games_played,
             skipped_games=tuple(self._skipped_games),
+            bye_week_pending=self.bye_week_pending,
             transition_message=self._transition_message,
             player_appearances=MappingProxyType(dict(self._player_appearances)),
             drafted_players=MappingProxyType(dict(self._drafted_players)),
@@ -251,9 +252,7 @@ class FootballGameController(ControllerSaveMixin):
     ) -> FootballGameControllerState:
         self._require_phase(FootballRunPhase.PRE_MATCH_SHOP)
         shop = self._require_shop()
-        owned_before = {
-            card.card_id for card in shop.state.owned_coach_upgrades
-        }
+        # Bye Week only marks the week: Finish Shop skips it (``bye_week_pending``).
         shop.buy_card(section, card_id)
         # A signed Transfer becomes that slot's starting player (the Depth Chart's
         # STARTING stats show the player as they joined the team).
@@ -262,21 +261,6 @@ class FootballGameController(ControllerSaveMixin):
             starting = self._drafted_players.get(position)
             if player.transfer is not None and (starting is None or starting.transfer is None):
                 self._drafted_players[position] = player
-        newly_owned = next(
-            (
-                card
-                for card in shop.state.owned_coach_upgrades
-                if card.card_id not in owned_before
-            ),
-            None,
-        )
-        if (
-            newly_owned is not None
-            and newly_owned.coach_upgrade_effect is not None
-            and newly_owned.coach_upgrade_effect.kind
-            is FootballCoachUpgradeKind.BYE_WEEK
-        ):
-            self._apply_bye_week()
         return self.state
 
     def remove_owned_card(self, copy_id: str) -> FootballGameControllerState:
@@ -305,10 +289,31 @@ class FootballGameController(ControllerSaveMixin):
 
     def finish_shop(self) -> FootballGameControllerState:
         self._require_phase(FootballRunPhase.PRE_MATCH_SHOP)
+        bye_pending = self.bye_week_pending
         self._require_shop().finish()
-        self._start_match()
         self._transition_message = None
+        if bye_pending:
+            self._apply_bye_week()
+        else:
+            self._start_match()
         return self.state
+
+    @property
+    def bye_week_pending(self) -> bool:
+        """Bye Week is bought and this week's game not yet skipped.
+
+        Derived from saved data: Bye Week is once per run, so owning it with no
+        skipped week means it waits for Finish Shop in the current visit.
+        """
+        if self._phase is not FootballRunPhase.PRE_MATCH_SHOP or self._shop is None:
+            return False
+        if self._skipped_games:
+            return False
+        return any(
+            card.coach_upgrade_effect is not None
+            and card.coach_upgrade_effect.kind is FootballCoachUpgradeKind.BYE_WEEK
+            for card in self._shop.state.owned_coach_upgrades
+        )
 
     def enter_next_shop(self) -> FootballGameControllerState:
         self._require_phase(FootballRunPhase.READY_FOR_NEXT_GAME)
@@ -632,9 +637,11 @@ class FootballGameController(ControllerSaveMixin):
         return self._playoffs
 
     def _apply_bye_week(self) -> None:
+        """Finish Shop with Bye Week pending: record the week as a BYE (no win, loss,
+        or match; pending next-match upgrades stay) and show the BYE WEEK screen.
+        Week 10 also completes the regular season and seeds the bracket."""
         scheduled_game = self._game_number
-        shop = self._require_shop()
-        if not shop.finished:
+        if not self._require_shop().finished:
             raise RuntimeError("Bye Week must finish the current shop before advancing.")
         if scheduled_game in self._skipped_games:
             raise RuntimeError("A scheduled week cannot be skipped twice.")
@@ -642,22 +649,17 @@ class FootballGameController(ControllerSaveMixin):
         self._season_history.append(
             FootballSeasonGame(scheduled_game, FootballSeasonOutcome.BYE)
         )
+        self._phase = FootballRunPhase.READY_FOR_NEXT_GAME
         if scheduled_game == self.REGULAR_SEASON_GAMES:
             self._create_playoffs()
-            self._phase = FootballRunPhase.READY_FOR_NEXT_GAME
             self._transition_message = (
                 "Bye Week skipped week 10 without a match result. "
                 "The regular season is complete: on to the playoffs."
             )
             return
-
-        next_game = scheduled_game + 1
-        shop.open_next_visit(next_game)
-        self._game_number = next_game
-        self._phase = FootballRunPhase.PRE_MATCH_SHOP
         self._transition_message = (
             f"Bye Week skipped week {scheduled_game} without a win or "
-            f"loss. Next up: the shop before week {next_game}."
+            f"loss. Next up: the shop before week {scheduled_game + 1}."
         )
 
     def _human_decision(

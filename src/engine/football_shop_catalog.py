@@ -389,9 +389,9 @@ def _coach_upgrade_catalog() -> tuple[FootballShopCard, ...]:
         _coach_upgrade_card(
             "bye_week",
             "Bye Week",
-            "Skip this week's game without a match result or record change. "
-            "Immediately end this shop; this one-time event is available once "
-            "per run.",
+            "Skip this week's game after you finish shopping, with no win or "
+            "loss. Keep shopping until then; unspent AP is lost when you finish. "
+            "Available once per run.",
             FootballCoachUpgradeKind.BYE_WEEK,
             0,
             FootballShopRarity.VERY_RARE,

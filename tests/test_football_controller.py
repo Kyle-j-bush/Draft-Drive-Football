@@ -235,7 +235,9 @@ def test_temporary_upgrades_survive_bye_and_expire_only_after_completed_match(mo
     original = controller.state.shop.roster.players[FootballPosition.QB]
     controller.buy_shop_card(FootballShopSection.PLAYER_UPGRADES, temporary.card_id)
     controller.unlock_shop_slot(FootballShopSection.COACH_UPGRADES, 1)
-    skipped = controller.buy_shop_card(FootballShopSection.COACH_UPGRADES, bye.card_id)
+    controller.buy_shop_card(FootballShopSection.COACH_UPGRADES, bye.card_id)
+    assert controller.finish_shop().phase is FootballRunPhase.READY_FOR_NEXT_GAME
+    skipped = controller.enter_next_shop()
     assert skipped.game_number == 8 and skipped.skipped_games == (7,)
     assert skipped.shop.pending_player_upgrades == (temporary.upgrade,)
     assert skipped.shop.roster.players[FootballPosition.QB] == original
@@ -310,7 +312,9 @@ def test_stacked_capped_temporary_projections_survive_bye(monkeypatch) -> None:
     controller.move_to_next_day()
     controller.buy_shop_card(FootballShopSection.PLAYER_UPGRADES, temp.card_id)
     before = controller.state.shop
-    skipped = controller.buy_shop_card(FootballShopSection.COACH_UPGRADES, bye.card_id)
+    controller.buy_shop_card(FootballShopSection.COACH_UPGRADES, bye.card_id)
+    controller.finish_shop()
+    skipped = controller.enter_next_shop()
     assert skipped.game_number == 9 and skipped.skipped_games == (8,)
     assert skipped.shop.pending_player_upgrades == (temp.upgrade, temp.upgrade)
     assert skipped.shop.next_match_roster == before.next_match_roster
@@ -364,7 +368,9 @@ def test_coached_pending_projection_survives_bye_until_match_completes(monkeypat
     controller.buy_shop_card(FootballShopSection.PLAYER_UPGRADES, temp.card_id)
     before = controller.state.shop
     controller._shop._offers[FootballShopSection.COACH_UPGRADES][0] = bye
-    skipped = controller.buy_shop_card(FootballShopSection.COACH_UPGRADES, bye.card_id)
+    controller.buy_shop_card(FootballShopSection.COACH_UPGRADES, bye.card_id)
+    controller.finish_shop()
+    skipped = controller.enter_next_shop()
     assert skipped.shop.pending_player_upgrades == (temp.upgrade, temp.upgrade)
     assert skipped.shop.project_player_upgrade(temp.upgrade) == before.project_player_upgrade(temp.upgrade)
     assert skipped.shop.project_player_upgrade(temp.upgrade).effective_next_match.change == pytest.approx(0)
@@ -1011,8 +1017,10 @@ def _bye_controller() -> tuple[FootballGameController, FootballShopCard]:
 
 
 def _buy_bye(controller: FootballGameController, bye: FootballShopCard):
+    """Buy Bye Week, then Finish Shop, which skips the week."""
     controller.unlock_shop_slot(FootballShopSection.COACH_UPGRADES, 1)
-    return controller.buy_shop_card(FootballShopSection.COACH_UPGRADES, bye.card_id)
+    controller.buy_shop_card(FootballShopSection.COACH_UPGRADES, bye.card_id)
+    return controller.finish_shop()
 
 
 def test_season_history_records_each_played_result_and_ends_at_three_losses(monkeypatch) -> None:
@@ -1052,6 +1060,7 @@ def test_season_history_marks_bye_week_skip_without_a_score(monkeypatch) -> None
     assert skipped.season_history[-1] == FootballSeasonGame(7, FootballSeasonOutcome.BYE)
     assert skipped.season_history[-1].team_score is None
     assert (skipped.wins, skipped.losses) == (6, 0)
+    controller.enter_next_shop()
     controller.finish_shop()
     _complete_forced_match(controller)
     assert [game.game_number for game in controller.state.season_history] == [1, 2, 3, 4, 5, 6, 7, 8]

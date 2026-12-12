@@ -60,7 +60,8 @@ def run_stops(state: FootballGameControllerState) -> tuple[Stop, ...]:
              FootballSeasonOutcome.BYE: BYE}
     stops = [Stop(DRAFT_LABEL, FUTURE if drafting else DONE, here == 0)]
     for week in range(1, WEEKS + 1):
-        status = BYE if week in state.skipped_games else words.get(outcomes.get(week), FUTURE)
+        skipped = week in state.skipped_games or (state.bye_week_pending and week == here)
+        status = BYE if skipped else words.get(outcomes.get(week), FUTURE)
         stops.append(Stop(f"WK {week}", status, here == week))
     for index, playoff_round in enumerate(FootballPlayoffRound, start=WEEKS + 1):
         status = FUTURE

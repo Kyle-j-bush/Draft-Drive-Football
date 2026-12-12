@@ -117,6 +117,11 @@ PHASES = {
     ),
     "overtime": lambda c: _match(c) and c.state.match.period >= 3,
     "result screen": _decision(FootballHumanDecision.OPEN_NEXT_SHOP),
+    "shop with Bye Week pending": lambda c: _shop(c) and c.state.bye_week_pending,
+    "Bye Week screen": lambda c: (
+        c.state.human_decision is FootballHumanDecision.OPEN_NEXT_SHOP
+        and c.state.game_number in c.state.skipped_games
+    ),
     "after a Bye Week": lambda c: _shop(c) and bool(c.state.skipped_games),
 }
 
@@ -319,6 +324,35 @@ def test_restored_run_through_the_file_store_continues_identically(tmp_path: Pat
         assert step(restored, second)
     assert not step(restored, second)
     assert restored.to_save_data() == controller.to_save_data()
+
+
+@pytest.mark.slow
+def test_a_shop_with_bye_week_pending_restores_pending_and_continues_identically() -> None:
+    """Saved mid-shop after buying Bye Week (derived from the owned card and no
+    skipped week, so no format change): still pending, the rest of the visit and
+    the skip continue alike."""
+    controller = new_controller(0, FootballAIDifficulty.EASY)  # very weak here: no third loss
+    rng = random.Random(0)
+    while not (_shop(controller) and controller.state.game_number == 4):  # coach slots open
+        assert step(controller, rng)
+    shop = controller._shop
+    section = FootballShopSection.COACH_UPGRADES
+    card = next(c for c in shop._catalogs[section] if c.card_id == "bye_week")
+    shop._remaining_ap += 10  # placed directly: Bye Week is Very Rare (week 7 on)
+    controller.unlock_shop_slot(section, 1)
+    shop._offers[section][0] = card
+    controller.buy_shop_card(section, card.card_id)
+    controller.move_to_next_day()
+    assert controller.state.bye_week_pending and controller.state.shop.remaining_ap > 0
+
+    restored = _round_trip(controller)
+    assert restored.state.bye_week_pending and restored.state.skipped_games == ()
+    skipped = restored.finish_shop()
+    assert skipped.phase is FootballRunPhase.READY_FOR_NEXT_GAME and skipped.skipped_games == (4,)
+    assert skipped.games_played == 3 and skipped.season_history[-1].outcome.value == "BYE"
+    assert controller.finish_shop() == skipped
+    assert not _round_trip(controller).state.bye_week_pending
+    _continues_identically(controller, 0, steps=150)
 
 
 # -- envelope ------------------------------------------------------------------------

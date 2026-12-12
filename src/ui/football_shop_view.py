@@ -117,10 +117,11 @@ SHOP_TRACKER_POS = (TRACKER_CENTER_X - TRACKER_BIG_SIZE[0] // 2, 8)
 # The bottom bar: NEXT DAY, PLAYBOOK, the note spot, and FINISH SHOP.
 NEXT_DAY_RECT = pygame.Rect(20, FOOTER_TOP, 200, FOOTER_HEIGHT)
 PLAYBOOK_RECT = pygame.Rect(228, FOOTER_TOP, 150, FOOTER_HEIGHT)
-FINISH_RECT = pygame.Rect(900, FOOTER_TOP, 360, FOOTER_HEIGHT)
+# Wide enough for "FINISH SHOP / SKIP TO PLAYOFFS" whole in the pixel font.
+FINISH_RECT = pygame.Rect(836, FOOTER_TOP, 424, FOOTER_HEIGHT)
 # The expiry hint, a transition or error message, or the first-visit tip (which the
 # run screen draws here while it shows).
-NOTE_RECT = pygame.Rect(390, FOOTER_TOP - 4, 498, FOOTER_HEIGHT + 8)
+NOTE_RECT = pygame.Rect(390, FOOTER_TOP - 4, 434, FOOTER_HEIGHT + 8)
 
 SECTION_TITLES = {
     FootballShopSection.PLAYER_UPGRADES: "PLAYER UPGRADES",
@@ -128,6 +129,21 @@ SECTION_TITLES = {
     FootballShopSection.PLAYS_SCHEMES: "PLAYS & SCHEMES",
 }
 SHORT_HINT = "UNSPENT AP EXPIRES AT KICKOFF"
+BYE_HINT = "UNSPENT AP IS LOST WHEN YOU FINISH"
+FINISH_LABEL = "FINISH SHOP / START MATCH"
+
+
+def bye_finish_label(game_number: int) -> str:
+    """The main button while a Bye Week is pending: the week it skips to."""
+    if game_number >= 10:
+        return "FINISH SHOP / SKIP TO PLAYOFFS"
+    return f"FINISH SHOP / SKIP TO WEEK {game_number + 1}"
+
+
+def bye_rival_lines(game_number: int) -> tuple[str, str]:
+    """The rival box while a Bye Week is pending: "WEEK 07 · BYE WEEK" over the next stop."""
+    next_stop = "NEXT: PLAYOFFS" if game_number >= 10 else f"NEXT SHOP: {game_label(game_number + 1)}"
+    return f"{game_label(game_number)} · BYE WEEK", next_stop
 NEXT_DAY_LABEL = "NEXT DAY · 1 AP"
 
 
@@ -513,9 +529,27 @@ class FootballShopView(ShopCardPaintMixin):
             draw_ap_amount(surface, small, bonus, MATCH_GOOD, box, scale=1,
                            center=(inside.centerx, inside.bottom - 10))
 
+    def _bye_pending(self) -> bool:
+        return self._run_state is not None and self._run_state.bye_week_pending
+
+    def _draw_bye_box(self, surface: pygame.Surface, shop: FootballShopState) -> pygame.Rect:
+        """The rival box with a Bye Week pending: gray, no helmet, the skipped week over
+        the next stop."""
+        card = RIVAL_RECT
+        pixel.shadow(surface, card)
+        inside = pixel.bevel(surface, card, MATCH_PANEL_DEEP, MATCH_PANEL_EDGE)
+        text_box = inside.inflate(-20, 0)
+        for line, color, y in zip(bye_rival_lines(shop.game_number), (MATCH_TEXT, MATCH_MUTED),
+                                  (inside.top + 13, inside.bottom - 13)):
+            blit_text(surface, fitting_font(line, text_box.width, TEXT_16), line, color, text_box,
+                      center=(text_box.centerx, y))
+        return card
+
     def _draw_next_game(self, surface: pygame.Surface, shop: FootballShopState) -> pygame.Rect | None:
         """The rival box: the rival's helmet in a red frame, "NEXT UP · WEEK 01" over
-        "VS <RIVAL>"."""
+        "VS <RIVAL>" (or the Bye Week box)."""
+        if self._bye_pending():
+            return self._draw_bye_box(surface, shop)
         rival = self._run_state.opponent_team if self._run_state is not None else None
         if rival is None:
             return None
@@ -548,18 +582,21 @@ class FootballShopView(ShopCardPaintMixin):
                 message: str | None = None, error: bool = False) -> list[Button]:
         """NEXT DAY with its price, PLAYBOOK, the note spot, and the main FINISH SHOP button."""
         next_day_enabled = shop.remaining_ap >= 1 and shop.pending_removal is None
+        bye = self._bye_pending()
+        finish = bye_finish_label(shop.game_number) if bye else FINISH_LABEL
+        hint = BYE_HINT if bye else SHORT_HINT
         buttons = [
             PaintedButton(NEXT_DAY_LABEL, self.move_next_day, pygame.Rect(NEXT_DAY_RECT),
                           enabled=next_day_enabled, variant="kit", painter=self._paint_next_day),
             kit_button("PLAYBOOK", self.open_playbook, pygame.Rect(PLAYBOOK_RECT)),
-            PaintedButton("FINISH SHOP / START MATCH", self.finish, pygame.Rect(FINISH_RECT),
+            PaintedButton(finish, self.finish, pygame.Rect(FINISH_RECT),
                           variant="kit-primary", painter=_paint_finish),
         ]
         if message:
             draw_message_banner(surface, NOTE_RECT, message, danger=error)
         elif not self._tip_showing:
-            font = fitting_font(SHORT_HINT, NOTE_RECT.width, TEXT_16)
-            blit_text(surface, font, SHORT_HINT, TIRED_ORANGE, NOTE_RECT, center=NOTE_RECT.center)
+            font = fitting_font(hint, NOTE_RECT.width, TEXT_16)
+            blit_text(surface, font, hint, TIRED_ORANGE, NOTE_RECT, center=NOTE_RECT.center)
         return buttons
 
     def _paint_next_day(self, surface: pygame.Surface, button: PaintedButton, hovered: bool,
