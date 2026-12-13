@@ -32,8 +32,8 @@ Code: `football_shop.py`, `football_shop_models.py`, `football_shop_catalog.py`,
 | Shop before week | Adds | So these appear |
 |---|---|---|
 | 1-2 | Common | |
-| 3 | Uncommon | Draws, Breather |
-| 5 | Rare | Opponent Discard, Water Break |
+| 3 | Uncommon | Draws, Breather, later-downs, red-zone, strong-early, and 3rd-down cycle cards |
+| 5 | Rare | Opponent Discard, Water Break, two-minute and comeback cycle cards |
 | 7 | Very Rare | the Draw & Discards, Challenge, Second Wind |
 | playoffs | everything | |
 
@@ -42,12 +42,17 @@ Code: `football_shop.py`, `football_shop_models.py`, `football_shop_catalog.py`,
   unlocks.
 * Inside the unlocked rarities the weights keep their proportions. Player upgrades,
   coach upgrades, and Transfers use `RARITY_WEIGHTS` over the unlocked rarities that
-  have eligible cards. Plays & Schemes rolls `PLAY_SCHEME_RARITY_WEIGHTS` over the
-  unlocked rarities only; an unlocked rarity with an empty pool still leaves the slot
-  empty.
+  have eligible cards. Plays & Schemes rolls `PLAY_SCHEME_GROUP_WEIGHTS` (keyed by rarity and
+  whether the card is a cycle play or call, `is_cycle_card`) over the groups of the
+  unlocked rarities only, then a card from that group; an unlocked group with an empty
+  pool still leaves the slot empty. With everything unlocked: Common 34, Uncommon cycle
+  cards 16, Uncommon bonus and energy cards 24, Rare cycle cards 8, Rare bonus and
+  energy cards (Remove One Card's 4 included) 12, Very Rare 6, so bonus and energy
+  cards keep their old odds. `PLAY_SCHEME_RARITY_WEIGHTS` is the per-rarity sum
+  (34/40/20/6).
 * Remove One Card ignores the lock. While it can be offered, each Plays & Schemes slot
   first rolls it at `REMOVE_ONE_CARD_CHANCE` (4%, its old share as one of three Rare
-  cards), and those 4 points come out of the Rare weight, so with everything unlocked
+  cards), and those 4 points come out of the Rare bonus and energy group, so with everything unlocked
   the odds are as before.
 * Rivals' simulated shops use the same `FootballShop` and schedule.
 * Offers already rolled in a saved visit stay as saved. Nothing new is saved (no format

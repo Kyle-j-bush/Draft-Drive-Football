@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import replace
 
 from src.engine.football import FootballMatchState, FootballPerkActivation, FootballPlayResult
-from src.engine.football_clock import adjusted_offensive_play_clock_seconds, clock_used, run_clock
+from src.engine.football_card_effects import play_clock_seconds, snap_situation
+from src.engine.football_clock import clock_used, run_clock
 from src.engine.football_decks import (
     BONUS_CARD_CATALOG,
     DEFENSIVE_SCHEME_CATALOG,
@@ -422,9 +423,8 @@ class PlayResolutionMixin:
         if incomplete:
             clock_cost = INCOMPLETE_PASS_CLOCK_SECONDS
         else:
-            clock_cost = adjusted_offensive_play_clock_seconds(
-                play_definition.clock_seconds, offense_upgrades,
-            )
+            # The card time with coach upgrades, then its effect (two-minute: half).
+            clock_cost = play_clock_seconds(play, offense_upgrades, snap_situation(pre, offensive_side))
             offense_score, defense_score = (
                 (pre.team_a_score, pre.team_b_score)
                 if offensive_side is FootballTeamSide.TEAM_A

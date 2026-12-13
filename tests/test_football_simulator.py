@@ -66,6 +66,17 @@ from src.engine.football_shop_models import (
 )
 
 
+# The Common base cards: no situational effect (plan step 22D's cycle cards have
+# one; tests/test_card_effects.py covers them).
+COMMON_PLAYS = tuple(
+    play for play in OffensivePlayAction if OFFENSIVE_PLAY_CATALOG[play.value].effect is None
+)
+COMMON_SCHEMES = tuple(
+    scheme for scheme in DefensiveSchemeAction
+    if DEFENSIVE_SCHEME_CATALOG[scheme.value].effect is None
+)
+
+
 class SequenceRNG(random.Random):
     def __init__(
         self,
@@ -391,8 +402,8 @@ def test_all_six_play_matchups_use_the_required_positions():
     ("play", "scheme"),
     [
         (play, scheme)
-        for play in OffensivePlayAction
-        for scheme in DefensiveSchemeAction
+        for play in COMMON_PLAYS
+        for scheme in COMMON_SCHEMES
     ],
 )
 def test_former_partners_get_no_partnership_bonus_for_any_play_and_call(
@@ -549,7 +560,7 @@ def test_player_perk_text_does_not_affect_match_resolution() -> None:
     assert results[0].perk_effects == results[1].perk_effects == ()
 
 
-@pytest.mark.parametrize("play", list(OffensivePlayAction))
+@pytest.mark.parametrize("play", COMMON_PLAYS)
 def test_matching_scheme_changes_power_but_mismatching_scheme_does_not(play):
     matching_scheme = next(
         scheme

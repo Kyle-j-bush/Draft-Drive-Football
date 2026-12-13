@@ -9,7 +9,8 @@ from src.engine.football_ai_settings import (
     AI_OVERTIME_GO_FOR_IT_YARDS,
     AI_REAL_FIELD_GOAL_CHANCE,
 )
-from src.engine.football_clock import adjusted_offensive_play_clock_seconds, run_clock
+from src.engine.football_card_effects import play_clock_seconds, snap_situation
+from src.engine.football_clock import run_clock
 from src.engine.football_decks import OFFENSIVE_PLAY_CATALOG
 from src.engine.football_enums import (
     PASS_FAMILIES,
@@ -118,10 +119,11 @@ class AIKickingMixin:
         hurry = team_perks(state, self.team_side).get(FootballPlayerPerkKind.HURRY_UP_CAPTAIN)
         hurry_perk = hurry[1] if hurry is not None else None
         plays = self._hand_plays(state) or (OffensivePlayAction.RB_RUN,)
+        situation = snap_situation(state, self.team_side)
         longest = 0
         for play in plays:
             definition = OFFENSIVE_PLAY_CATALOG[play.value]
-            seconds = adjusted_offensive_play_clock_seconds(definition.clock_seconds, upgrades)
+            seconds = play_clock_seconds(play, upgrades, situation)  # two-minute plays: half
             if (
                 hurry_perk is not None
                 and definition.family in PASS_FAMILIES

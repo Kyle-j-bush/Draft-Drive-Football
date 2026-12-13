@@ -11,11 +11,13 @@ from src.engine.football_ai_settings import (
     AI_OFFENSIVE_DRAW_FIELD_POSITION,
     FATIGUE_NUDGE_PER_BAR,
     STANDARD_FATIGUE_WEIGHT,
+    STANDARD_CARD_EFFECT_WEIGHT,
     STANDARD_SETUP_WEIGHT,
     FootballAIDifficulty,
     energy_card_restores,
 )
 from src.engine.football_bonus_cards import bonus_card_required, playable_bonus_copy_ids
+from src.engine.football_card_effects import play_reading, scaled_play_clock, snap_situation
 from src.engine.football_coaches import OFFENSIVE_POSITIONS
 from src.engine.football_decks import (
     BONUS_CARD_CATALOG,
@@ -229,8 +231,36 @@ class AIOffenseMixin:
             key=lambda play: self._situational_play_score(state, play)
             + self._perk_play_bonus(state, play)
             + self._setup_play_bonus(state, play)
-            + self._fatigue_play_bonus(state, play),
+            + self._fatigue_play_bonus(state, play)
+            + self._card_effect_play_bonus(state, play),
         )
+
+    def _card_effect_play_bonus(self, state: FootballMatchState, play: OffensivePlayAction) -> float:
+        """Easy and Standard's nudge for a plan step 22D play: the yards its effect
+        adds to (or takes from) the blind estimate this snap, plus the late-game
+        clock value of a two-minute play's saved seconds (Hard's clock term). Blind
+        like every AI offensive choice; Hard sees the effect in its estimate."""
+        definition = OFFENSIVE_PLAY_CATALOG[play.value]
+        if definition.effect is None:
+            return 0.0
+        conversion = state.awaited_action is FootballAwaitedAction.CONVERSION
+        gain = (
+            calculate_blind_play_estimate(
+                state, play, offense_side=self.team_side, is_conversion=conversion,
+            ).expected_yards
+            - calculate_blind_play_estimate(
+                state, play, offense_side=self.team_side, is_conversion=conversion,
+                card_effects=False,
+            ).expected_yards
+        )
+        if not conversion and self._is_late_game(state):
+            margin = self._score_margin(state)
+            saved = definition.clock_seconds - scaled_play_clock(
+                definition.clock_seconds, play_reading(play, snap_situation(state, self.team_side)),
+            )
+            if margin:
+                gain += 0.03 * saved * (1 if margin < 0 else -1)
+        return STANDARD_CARD_EFFECT_WEIGHT * gain
 
     def _fatigue_play_bonus(self, state: FootballMatchState, play: OffensivePlayAction) -> float:
         """Standard's nudge away from a card whose most tired contributor lost bars."""
@@ -331,7 +361,11 @@ class AIOffenseMixin:
         ):
             margin = self._score_margin(state)
             if margin:
-                duration = OFFENSIVE_PLAY_CATALOG[play.value].clock_seconds
+                # The card's clock after its effect (a two-minute play's half time).
+                duration = scaled_play_clock(
+                    OFFENSIVE_PLAY_CATALOG[play.value].clock_seconds,
+                    play_reading(play, snap_situation(state, self.team_side)),
+                )
                 clock_value = 0.03 * duration * (1 if margin > 0 else -1)
         probability = estimate.first_down_probability(state.yards_to_go)
         return (

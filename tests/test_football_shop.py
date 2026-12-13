@@ -28,6 +28,7 @@ from src.engine.football_ai_settings import FootballAIDifficulty
 from src.engine.football_player_catalog import player_type_for_id
 from src.engine.football_shop import FootballShop
 from src.engine.football_shop_catalog import (
+    _play_scheme_catalog,
     _player_upgrade_catalog,
     COACH_UPGRADE_CATALOG,
     PLAYER_UPGRADE_CATALOG,
@@ -47,6 +48,7 @@ from src.engine.football_shop_models import (
     MIN_PLAYBOOK_DECK_SIZE,
     PLAY_SCHEME_RARITY_WEIGHTS,
     RARITY_WEIGHTS,
+    is_cycle_card,
 )
 from src.engine.football_coaches import COACH_PAIR_OFFERS
 from src.engine.football_estimates import calculate_play_estimate
@@ -1083,12 +1085,25 @@ def test_play_scheme_rarity_rolls_are_independent_and_offer_pools_are_respected(
         FootballShopRarity.RARE: 20,
         FootballShopRarity.VERY_RARE: 10,
     }
+    # Plan step 22D: the old Common 58 is split into the Common plays and calls (34)
+    # and the new Uncommon (16) and Rare (8) cycle cards; bonus and energy cards
+    # keep 24 / 12 / 6 (tests/test_card_effects.py checks each group).
     assert dict(PLAY_SCHEME_RARITY_WEIGHTS) == {
-        FootballShopRarity.COMMON: 58,
-        FootballShopRarity.UNCOMMON: 24,
-        FootballShopRarity.RARE: 12,
+        FootballShopRarity.COMMON: 34,
+        FootballShopRarity.UNCOMMON: 40,
+        FootballShopRarity.RARE: 20,
         FootballShopRarity.VERY_RARE: 6,
     }
+    # One card per rarity, plus one Uncommon and one Rare cycle card (plan step 22D)
+    # so every group has a pool.
+    cycle_cards = tuple(
+        next(
+            card
+            for card in _play_scheme_catalog()
+            if card.rarity is rarity and is_cycle_card(card)
+        )
+        for rarity in (FootballShopRarity.UNCOMMON, FootballShopRarity.RARE)
+    )
     all_rarities = tuple(
         _future_catalog_card(
             f"rarity-{rarity.value}",
@@ -1096,7 +1111,7 @@ def test_play_scheme_rarity_rolls_are_independent_and_offer_pools_are_respected(
             rarity,
         )
         for rarity in FootballShopRarity
-    )
+    ) + cycle_cards
     # The rarity shares themselves are measured in test_rarity_unlocks.py
     # (test_plays_and_schemes_rarity_shares_keep_their_weights).
     for seed in range(20):

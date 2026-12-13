@@ -164,8 +164,8 @@ def test_plays_and_schemes_rarity_shares_keep_their_weights(week) -> None:
     for rarity in unlocked:
         assert abs(counts[rarity] / draws - rest * weights[rarity] / total) < 0.012, (week, rarity)
     if week >= 7:
-        # With everything unlocked the shares are exactly today's 58/24/12/6,
-        # Remove One Card counted as Rare.
+        # With everything unlocked the shares are exactly 34/40/20/6 (plan step
+        # 22D's cycle cards inside Uncommon and Rare), Remove One Card counted as Rare.
         rare = (counts[R.RARE] + counts["remove"]) / draws
         assert abs(rare - PLAY_SCHEME_RARITY_WEIGHTS[R.RARE] / 100) < 0.01
 

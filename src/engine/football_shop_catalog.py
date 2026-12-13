@@ -14,6 +14,7 @@ from src.engine.football_decks import (
 )
 from src.engine.football_enums import (
     FootballBonusCardAction,
+    FootballCardEffect,
     FootballCardFamily,
     FootballCoachUpgradeEffect,
     FootballCoachUpgradeKind,
@@ -43,6 +44,17 @@ from src.engine.football_shop_models import (
 from src.engine.save_data import UnsupportedSave
 
 
+# Plan step 22D: the cycle cards' rarities by effect; the Common base has none.
+CARD_EFFECT_RARITIES = MappingProxyType({
+    FootballCardEffect.LATER_DOWNS: FootballShopRarity.UNCOMMON,
+    FootballCardEffect.RED_ZONE: FootballShopRarity.UNCOMMON,
+    FootballCardEffect.STRONG_EARLY: FootballShopRarity.UNCOMMON,
+    FootballCardEffect.THIRD_DOWN: FootballShopRarity.UNCOMMON,
+    FootballCardEffect.TWO_MINUTE: FootballShopRarity.RARE,
+    FootballCardEffect.COMEBACK: FootballShopRarity.RARE,
+})
+
+
 def _play_scheme_catalog() -> tuple[FootballShopCard, ...]:
     cards: list[FootballShopCard] = []
     for kind, definitions in (
@@ -56,7 +68,7 @@ def _play_scheme_catalog() -> tuple[FootballShopCard, ...]:
                     name=definition.name,
                     description=definition.description,
                     section=FootballShopSection.PLAYS_SCHEMES,
-                    rarity=FootballShopRarity.COMMON,
+                    rarity=CARD_EFFECT_RARITIES.get(definition.effect, FootballShopRarity.COMMON),
                     cost=2,
                     eligible=lambda _roster: True,
                     effect=lambda roster: roster,

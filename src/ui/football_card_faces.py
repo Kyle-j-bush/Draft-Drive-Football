@@ -20,6 +20,7 @@ from src.ui import pixel
 from src.ui.pixel_font import NARROW_HEIGHT
 from src.ui.style import (
     CARD_FACE_ROW_GAP,
+    CARD_TAG_SIZE,
     CARD_BONUS_FILL,
     CARD_TIRED_FILL,
     FRESH_GREEN,
@@ -61,6 +62,7 @@ from src.engine.football_decks import (
 )
 from src.engine.football_enums import FootballBonusCardAction, FootballCardFamily, FootballPosition
 from src.engine.football_estimates import calculate_standardized_play_estimate
+from src.ui.football_card_tags import CardTag, plain_tag, tag_color
 from src.ui.football_match_events import bars_gained_text, bonus_effect
 from src.ui.football_match_lines import play_family_kind
 from src.ui.football_match_field import PLAY_LINE_COLORS
@@ -123,6 +125,7 @@ class CardFace:
     single: tuple[str, str, pygame.Color] | None = None  # (value, caption, color)
     fill: pygame.Color = field(default_factory=lambda: pygame.Color(MATCH_PANEL_HIGH))
     band_short: str | None = None  # the band text when ``band_text`` can't fit
+    tag: CardTag | None = None  # a plan step 22D card's situation tag, above the rows
 
 
 @dataclass(frozen=True)
@@ -384,6 +387,24 @@ def stops_height(width: int) -> int:
     return max(STATS_HEIGHT, (lines + 1) * NARROW_STEP + 8)
 
 
+def tag_lines(tag: CardTag | None, width: int) -> list[str]:
+    """The tag in the narrow font, on as few lines as fit ``width`` (breaking at
+    spaces), never shortened."""
+    if tag is None:
+        return []
+    return wrap_label(tag.text, plain_font(CARD_TAG_SIZE), width + 4) or [tag.text]
+
+
+def _draw_tag(surface: pygame.Surface, rect: pygame.Rect, lines: list[str], bottom: int,
+              tag: CardTag) -> None:
+    """The tag's lines centred in ``rect``, ending at ``bottom``."""
+    font = plain_font(CARD_TAG_SIZE)
+    top = bottom - len(lines) * NARROW_STEP - 2
+    for index, line in enumerate(lines):
+        blit_text(surface, font, line, tag_color(tag), rect,
+                  midtop=(rect.centerx, top + index * NARROW_STEP - 2))
+
+
 def draw_card_face(
     surface: pygame.Surface,
     rect: pygame.Rect,
@@ -435,6 +456,12 @@ def draw_card_face(
     name_top = rect.top + thick + BAND_HEIGHT - 2  # just under the band, selected or not
     name_area = pygame.Rect(0, name_top, rect.width - 2 * thick, max(10, middle.top - name_top - 1))
     name_area.centerx = rect.centerx
+    # A cycle card's tag sits just above the rows; the name keeps the rest.
+    tags = tag_lines(face.tag, name_area.width)
+    if tags:
+        tag_bottom = name_area.bottom
+        name_area.height = max(10, name_area.height - len(tags) * NARROW_STEP - 2)
+        _draw_tag(surface, rect, tags, tag_bottom, face.tag)
     sizes = NAME_SIZES
     subtitle_font = plain_font(TEXT_10, False)
     subtitle_lines = (wrap_label(face.subtitle, subtitle_font, name_area.width + 4) or [face.subtitle]
@@ -543,6 +570,11 @@ def draw_shop_card(
                              SHOP_CHIP_HEIGHT)
         name_area = pygame.Rect(inner.left, band.bottom + 2, inner.width,
                                 middle.top - 2 - band.bottom - 2)
+        tags = tag_lines(face.tag, inner.width)
+        if tags:  # a cycle card's tag just above the chips
+            tag_bottom = name_area.bottom
+            name_area.height -= len(tags) * NARROW_STEP + 2
+            _draw_tag(surface, rect, tags, tag_bottom, face.tag)
         font, lines, line_height = fit_name(face.name, inner.width, name_area.height, NAME_SIZES)
     subtitle = face.subtitle
     subtitle_font = plain_font(TEXT_10, False)
@@ -723,6 +755,7 @@ def play_face(
     perk_positions: frozenset[FootballPosition] = frozenset(),
     band_text: str | None = None,
     flash: dict[FootballPosition, tuple[float, float]] | None = None,
+    tag: CardTag | None = None,
 ) -> CardFace:
     return CardFace(
         band_text=band_text or run_or_pass(definition.family),
@@ -735,6 +768,7 @@ def play_face(
             for position in definition.contributors
         ),
         cells=cells,
+        tag=tag,
     )
 
 
@@ -743,6 +777,7 @@ def scheme_face(
     *,
     bars: dict[FootballPosition, float] | None = None,
     flash: dict[FootballPosition, tuple[float, float]] | None = None,
+    tag: CardTag | None = None,
 ) -> CardFace:
     color = family_color(definition.family)
     return CardFace(
@@ -756,6 +791,7 @@ def scheme_face(
             for position in definition.contributors
         ),
         stops=(definition.family.label.upper(), color),
+        tag=tag,
     )
 
 
@@ -798,8 +834,9 @@ def shop_face(definition: CardDefinition, service_line: str = "PICK ANY COPY") -
     if isinstance(definition, FootballPlayDefinition):
         yards = calculate_standardized_play_estimate(definition.action).expected_yards
         return play_face(definition, cells=((f"{yards:.1f}", "EST YDS"),
-                                            (f"{definition.clock_seconds}s", "CLOCK")))
-    return scheme_face(definition)
+                                            (f"{definition.clock_seconds}s", "CLOCK")),
+                         tag=plain_tag(definition))
+    return scheme_face(definition, tag=plain_tag(definition))
 
 
 def card_band(definition: CardDefinition) -> pygame.Color:

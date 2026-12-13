@@ -14,6 +14,12 @@ from src.engine.football import (
     FootballMatchState,
     FootballPerkActivation,
 )
+from src.engine.football_card_effects import (
+    NO_READING,
+    play_reading,
+    scheme_reading,
+    snap_situation,
+)
 from src.engine.football_coaches import FootballCoachPerkKind, coaches_for_assignment
 from src.engine.football_decks import DEFENSIVE_SCHEME_CATALOG, OFFENSIVE_PLAY_CATALOG
 from src.engine.football_enums import (
@@ -334,10 +340,19 @@ def calculate_play_estimate(
     offense_coach_upgrades: tuple[FootballCoachUpgradeEffect, ...] = (),
     defense_coach_upgrades: tuple[FootballCoachUpgradeEffect, ...] = (),
     perk_inputs: FootballPerkEstimateInputs = NO_PERK_INPUTS,
+    offense_card_power: float = 0.0,
+    defense_card_power: float = 0.0,
+    offense_volatility_scale: float = 1.0,
 ) -> FootballPlayEstimate:
+    """The estimate for ``play`` into ``scheme``. The ``*_card_power`` and
+    ``offense_volatility_scale`` arguments are the cards' situational effects
+    (``football_card_effects``): flat power for each of the card's players, and a
+    multiplier on the offense players' volatility."""
     if not isinstance(perk_inputs, FootballPerkEstimateInputs):
         raise ValueError("Player-perk inputs must be FootballPerkEstimateInputs.")
-    if not isfinite(yardage_bonus) or not isfinite(completion_bonus):
+    if not all(isfinite(value) for value in (
+        yardage_bonus, completion_bonus, offense_card_power, defense_card_power,
+    )) or not isfinite(offense_volatility_scale) or offense_volatility_scale < 0:
         raise ValueError("Play bonuses must be finite numbers.")
     if any(
         not isinstance(upgrades, tuple)
@@ -358,6 +373,8 @@ def calculate_play_estimate(
         offense_coach_upgrades=offense_coach_upgrades,
         defense_coach_upgrades=defense_coach_upgrades,
         perk_inputs=perk_inputs,
+        offense_card_power=offense_card_power,
+        defense_card_power=defense_card_power,
     )
     (
         contextual_yardage_bonus,
@@ -389,6 +406,7 @@ def calculate_play_estimate(
         (
             sum(player.volatility for player in offense_players)
             * offense_volatility_multiplier
+            * offense_volatility_scale
             / len(offense_players)
             + sum(player.volatility for player in defense_players)
             * defense_volatility_multiplier
@@ -540,10 +558,14 @@ def calculate_match_play_estimate(
     offense_side: FootballTeamSide | None = None,
     is_conversion: bool = False,
     rested_defense: bool = False,
+    card_effects: bool = True,
 ) -> FootballPlayEstimate:
     """The estimate for ``play`` against ``scheme`` (default: the call in force),
-    with every player's real energy; ``rested_defense`` treats the defenders as
-    fresh (the blind estimate: their energy would reveal past calls)."""
+    with every player's real energy and both cards' situational effects;
+    ``rested_defense`` is the blind estimate's view: the defenders count as fresh
+    (their energy would reveal past calls) and the call's own effect is left out
+    (it would reveal the call). The play's effect is always in, unless
+    ``card_effects`` is False (the AI's measure of what an effect adds)."""
     if not isinstance(state, FootballMatchState):
         raise ValueError("Play estimate requires a FootballMatchState.")
     if not isinstance(play, OffensivePlayAction):
@@ -556,6 +578,11 @@ def calculate_match_play_estimate(
     defense = state.team_b if side is FootballTeamSide.TEAM_A else state.team_a
     energy = match_energy(state)
     defending = _opponent(side)
+    situation = snap_situation(state, side, is_conversion=is_conversion)
+    offense_effect = play_reading(play, situation) if card_effects else NO_READING
+    defense_effect = (
+        None if rested_defense or not card_effects else scheme_reading(active_scheme, situation)
+    )
     return calculate_play_estimate(
         offense,
         defense,
@@ -584,6 +611,9 @@ def calculate_match_play_estimate(
             if side is FootballTeamSide.TEAM_A
             else state.team_a_coach_upgrades
         ),
+        offense_card_power=offense_effect.power,
+        defense_card_power=defense_effect.power if defense_effect is not None else 0.0,
+        offense_volatility_scale=offense_effect.volatility_scale,
     )
 
 
@@ -666,6 +696,7 @@ def calculate_blind_play_estimate(
     *,
     offense_side: FootballTeamSide | None = None,
     is_conversion: bool = False,
+    card_effects: bool = True,
 ) -> FootballBlindPlayEstimate:
     """The offense's estimate without knowing the defense's real call.
 
@@ -688,6 +719,7 @@ def calculate_blind_play_estimate(
             calculate_match_play_estimate(
                 state, play, scheme=scheme, offense_side=side, is_conversion=is_conversion,
                 rested_defense=True,  # their defenders' energy would reveal past calls
+                card_effects=card_effects,
             ),
         )
         for scheme, weight in defense_call_weights(state, _opponent(side))

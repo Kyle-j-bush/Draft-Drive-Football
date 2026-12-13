@@ -72,9 +72,14 @@ def calculate_matchup_power(
     offense_coach_upgrades: tuple[FootballCoachUpgradeEffect, ...] = (),
     defense_coach_upgrades: tuple[FootballCoachUpgradeEffect, ...] = (),
     perk_inputs: FootballPerkEstimateInputs = NO_PERK_INPUTS,
+    offense_card_power: float = 0.0,
+    defense_card_power: float = 0.0,
 ) -> FootballMatchupPower:
     """Both sides' power for a play into a call. ``offense_energy`` and
-    ``defense_energy`` give players' bars by position (missing means fresh)."""
+    ``defense_energy`` give players' bars by position (missing means fresh).
+    ``offense_card_power`` / ``defense_card_power`` are a card effect's flat power
+    for each of that card's players (``football_card_effects``), added with the
+    perks' before energy."""
     if not isinstance(offense_roster, FootballRoster) or not isinstance(
         defense_roster, FootballRoster
     ):
@@ -103,7 +108,7 @@ def calculate_matchup_power(
             player,
             offense_energy.get(player.position, FULL_BARS),
             stamina_bonus=offense_stamina_bonus,
-            power_delta=perk_inputs.power_delta("offense", player.position),
+            power_delta=perk_inputs.power_delta("offense", player.position) + offense_card_power,
         )
         * player_contribution_modifier(
             offense_coach.position_modifiers[player.position]
@@ -117,7 +122,7 @@ def calculate_matchup_power(
             player,
             defense_energy.get(player.position, FULL_BARS),
             stamina_bonus=defense_stamina_bonus,
-            power_delta=perk_inputs.power_delta("defense", player.position),
+            power_delta=perk_inputs.power_delta("defense", player.position) + defense_card_power,
         )
         * player_contribution_modifier(
             defense_coach.position_modifiers[player.position]

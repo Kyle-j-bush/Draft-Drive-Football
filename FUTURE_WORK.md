@@ -172,9 +172,12 @@ tests, and a real-window check. Values are first guesses; step 23 tunes them.
     Left over: step 23 tunes the new values (first guesses: +5/-3/+1 up to
     +5/+5/+5/+2/+3) and the `PERK_POWER` worths; Inspire and Decoy fire most
     (about 27 and 19 times a carrying game).
-22D. [ ] Easy card cycles: 36 new plays and defense calls (large, repetitive).
+22D. [x] Easy card cycles: 36 new plays and defense calls (large, repetitive).
     One for each family: later downs, two-minute, red-zone, and comeback
-    plays; strong early in the drive and 3rd-down calls.
+    plays; strong early in the drive and 3rd-down calls. Done: rules in
+    [docs/rules/plays.md](docs/rules/plays.md) and
+    [docs/rules/defense.md](docs/rules/defense.md); no save change. Renamed to fit:
+    Third-Down Play Fake, Third-Down Jump, Comeback Play Fake.
 22E. [ ] Medium card cycles: 30 new plays and defense calls (large; after
     22D). Grows each time you run it; punishes repeats, stays up, stronger
     when they convert, and tires the rival calls.

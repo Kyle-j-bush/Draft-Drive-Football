@@ -8,6 +8,7 @@ from functools import lru_cache
 
 import pygame
 
+from src.ui.football_card_tags import scheme_tag, tag_color
 from src.ui import pixel
 from src.ui.style import (
     TEXT_40,
@@ -569,8 +570,12 @@ def _draw_scheme_tag(
     ink = MATCH_INK if fill == MATCH_FOCUS else MATCH_TEXT
     font_width = geometry.playing.width // 2
     text = fit_text(text, match_font(TEXT_13), font_width)
-    _tag(surface, text, (geometry.playing.right - 10, geometry.turf.top + 18), fill,
-         ink=ink, font_size=TEXT_13, align="right")
+    label = _tag(surface, text, (geometry.playing.right - 10, geometry.turf.top + 18), fill,
+                 ink=ink, font_size=TEXT_13, align="right")
+    tag = scheme_tag(definition, match)  # your own call's situation tag (plan step 22D)
+    if tag is not None:
+        _tag(surface, tag.text, (label.right, label.bottom + 12), MATCH_PANEL_DEEP,
+             ink=tag_color(tag), font_size=TEXT_13, align="right")
 
 
 def _draw_banner(surface: pygame.Surface, geometry: FieldGeometry, text: str) -> None:

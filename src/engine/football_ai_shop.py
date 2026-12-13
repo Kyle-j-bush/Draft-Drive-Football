@@ -23,6 +23,7 @@ from src.engine.football_enums import (
     FOOTBALL_PLAY_MATCHUPS,
     FOOTBALL_SCHEME_MATCHUPS,
     FootballBonusCardAction,
+    FootballCardEffect,
     FootballCardFamily,
     FootballCoachUpgradeEffect,
     FootballCoachUpgradeKind,
@@ -33,7 +34,27 @@ from src.engine.football_enums import (
 )
 from src.engine.football_roster import FootballRoster
 from src.engine.football_ai_draft import draft_roster, with_power_bonus
-from src.engine.football_ai_settings import difficulty_power_offset, FootballAIDifficulty
+from src.engine.football_ai_settings import (
+    AI_BEHIND_MARGIN,
+    AI_BEHIND_SHARE,
+    AI_CLOCK_SECOND_YARDS,
+    AI_LATE_DOWN_SHARE,
+    AI_OFF_SITUATION_WEIGHT,
+    AI_RED_ZONE_SHARE,
+    AI_TWO_MINUTE_SHARE,
+    FootballAIDifficulty,
+    difficulty_power_offset,
+    expected_call_effect_power,
+)
+from src.engine.football_card_effects import (
+    COMEBACK_POWER_PER_POINT,
+    LATER_DOWNS_POWER,
+    OUTSIDE_RED_ZONE_VOLATILITY,
+    RED_ZONE_VOLATILITY,
+    STRONG_EARLY_POWER,
+    THIRD_DOWN_POWER,
+    TWO_MINUTE_CLOCK_SCALE,
+)
 from src.engine.football_ai_teams import ai_team
 from src.engine.football_coaches import coaches_for_assignment
 from src.engine.football_decks import (
@@ -201,6 +222,10 @@ for _definition in OFFENSIVE_PLAY_CATALOG.values():
 _REPRESENTATIVE_SCHEME = {}
 for _definition in DEFENSIVE_SCHEME_CATALOG.values():
     _REPRESENTATIVE_SCHEME.setdefault(_definition.family, _definition.action)
+_REPRESENTATIVE_CLOCK = {
+    family: OFFENSIVE_PLAY_CATALOG[action.value].clock_seconds
+    for family, action in _REPRESENTATIVE_PLAY.items()
+}
 REFERENCE_SEED = 424242
 # A fixed Standard draft every rival scores its cards against.
 REFERENCE_ROSTER = draft_roster(random.Random(REFERENCE_SEED), "Reference")
@@ -327,43 +352,93 @@ def expected_best(values: list[float], hand: int) -> float:
 # ``_family_values`` results by the repr of (roster, coach upgrades): a rival's
 # roster is often unchanged between shop days, and each week's rebuild replays the
 # same earlier shops. The values depend on nothing else.
-_FAMILY_VALUES: dict[str, tuple[dict, dict]] = {}
+_FAMILY_VALUES: dict[str, tuple[dict, dict, dict, dict]] = {}
 _FAMILY_VALUES_SIZE = 512
 
 
 def _family_values(
     roster: FootballRoster, upgrades: tuple[FootballCoachUpgradeEffect, ...],
-) -> tuple[dict, dict]:
+) -> tuple[dict, dict, dict, dict]:
     """Each family's offensive play value and defense-call value for ``roster``
     (yards per snap against the reference team, averaged over the other side's
-    six families)."""
+    six families), then each card effect's extra yards per snap in that family
+    (plan step 22D; ``_effect_yards``) for plays and for calls."""
     key = repr((roster, upgrades))
     cached = _FAMILY_VALUES.get(key)
     if cached is not None:
         return cached
-    offense = {}
-    for family in _FAMILIES:
-        offense[family] = sum(
+
+    def offense_yards(family, **effect) -> float:
+        return sum(
             _snap_value(calculate_play_estimate(
                 roster, REFERENCE_ROSTER, _REPRESENTATIVE_PLAY[family],
-                _REPRESENTATIVE_SCHEME[other], offense_coach_upgrades=upgrades,
+                _REPRESENTATIVE_SCHEME[other], offense_coach_upgrades=upgrades, **effect,
             ))
             for other in _FAMILIES
         ) / len(_FAMILIES)
-    scheme_value = {
-        family: -sum(
+
+    def defense_yards(family, **effect) -> float:
+        return -sum(
             _snap_value(calculate_play_estimate(
                 REFERENCE_ROSTER, roster, _REPRESENTATIVE_PLAY[other],
-                _REPRESENTATIVE_SCHEME[family], defense_coach_upgrades=upgrades,
+                _REPRESENTATIVE_SCHEME[family], defense_coach_upgrades=upgrades, **effect,
             ))
             for other in _FAMILIES
         ) / len(_FAMILIES)
+
+    offense = {family: offense_yards(family) for family in _FAMILIES}
+    scheme_value = {family: defense_yards(family) for family in _FAMILIES}
+    play_effects = {
+        family: _play_effect_yards(lambda **effect: offense_yards(family, **effect) - offense[family],
+                                   family)
+        for family in _FAMILIES
+    }
+    scheme_effects = {
+        family: _scheme_effect_yards(
+            lambda **effect: defense_yards(family, **effect) - scheme_value[family])
         for family in _FAMILIES
     }
     if len(_FAMILY_VALUES) >= _FAMILY_VALUES_SIZE:
         del _FAMILY_VALUES[next(iter(_FAMILY_VALUES))]
-    _FAMILY_VALUES[key] = (offense, scheme_value)
-    return offense, scheme_value
+    _FAMILY_VALUES[key] = (offense, scheme_value, play_effects, scheme_effects)
+    return _FAMILY_VALUES[key]
+
+
+def _play_effect_yards(gain, family: FootballCardFamily) -> dict:
+    """Each play effect's expected extra yards per snap of its card, from ``gain``
+    (yards per snap with the effect's power or volatility, minus without): the
+    share of snaps in its situation times its gain there, plus the rest of the
+    snaps' change at ``AI_OFF_SITUATION_WEIGHT`` (the AI mostly calls another card
+    then)."""
+    E = FootballCardEffect
+    later_on = gain(offense_card_power=LATER_DOWNS_POWER)
+    later_off = gain(offense_card_power=-LATER_DOWNS_POWER)
+    red_on = gain(offense_volatility_scale=RED_ZONE_VOLATILITY)
+    red_off = gain(offense_volatility_scale=OUTSIDE_RED_ZONE_VOLATILITY)
+    comeback = gain(offense_card_power=AI_BEHIND_MARGIN * COMEBACK_POWER_PER_POINT)
+    clock = _REPRESENTATIVE_CLOCK[family]
+    return {
+        E.LATER_DOWNS: AI_LATE_DOWN_SHARE * later_on
+        + (1.0 - AI_LATE_DOWN_SHARE) * AI_OFF_SITUATION_WEIGHT * later_off,
+        E.RED_ZONE: AI_RED_ZONE_SHARE * red_on
+        + (1.0 - AI_RED_ZONE_SHARE) * AI_OFF_SITUATION_WEIGHT * red_off,
+        E.COMEBACK: AI_BEHIND_SHARE * comeback,
+        E.TWO_MINUTE: AI_TWO_MINUTE_SHARE * clock * (1.0 - TWO_MINUTE_CLOCK_SCALE)
+        * AI_CLOCK_SECOND_YARDS,
+    }
+
+
+def _scheme_effect_yards(gain) -> dict:
+    """Each defense-call effect's expected yards saved per rival snap: its power
+    for both players (``gain``) times the snaps it helps on average
+    (``expected_call_effect_power`` / the effect's power)."""
+    E = FootballCardEffect
+    return {
+        E.STRONG_EARLY: gain(defense_card_power=STRONG_EARLY_POWER)
+        * expected_call_effect_power(E.STRONG_EARLY) / STRONG_EARLY_POWER,
+        E.THIRD_DOWN: gain(defense_card_power=THIRD_DOWN_POWER)
+        * expected_call_effect_power(E.THIRD_DOWN) / THIRD_DOWN_POWER,
+    }
 
 
 class _TeamValues:
@@ -378,15 +453,22 @@ class _TeamValues:
     # each shop day and after a Transfer or coach upgrade (lazy re-scoring).
     def rescore(self) -> None:
         self.roster = self.shop.match_roster()
-        offense, scheme_value = _family_values(self.roster, self.coach_effects())
+        offense, scheme_value, play_effects, scheme_effects = _family_values(
+            self.roster, self.coach_effects(),
+        )
         self.play_value = {
             definition.card_id: offense[definition.family] + NAMED_CARD_YARDS_WEIGHT * (
                 definition.base_yards
                 - OFFENSIVE_PLAY_CATALOG[_REPRESENTATIVE_PLAY[definition.family].value].base_yards
-            )
+            ) + (play_effects[definition.family][definition.effect] if definition.effect else 0.0)
             for definition in OFFENSIVE_PLAY_CATALOG.values()
         }
-        self.scheme_value = dict(scheme_value)
+        # Per defense-call card: its family's value plus its effect's (plan step 22D).
+        self.scheme_value = {
+            definition.card_id: scheme_value[definition.family]
+            + (scheme_effects[definition.family][definition.effect] if definition.effect else 0.0)
+            for definition in DEFENSIVE_SCHEME_CATALOG.values()
+        }
         self._usage: Counter | None = None
 
     def after_purchase(self) -> None:
@@ -406,7 +488,7 @@ class _TeamValues:
 
     def defense_values(self, deck: tuple[FootballCardCopy, ...] | None = None) -> list[float]:
         deck = self.shop.defensive_deck if deck is None else deck
-        return [self.scheme_value[DEFENSIVE_SCHEME_CATALOG[c.card_id].family] for c in deck]
+        return [self.scheme_value[c.card_id] for c in deck]
 
     def deck_value(self, offense: list[float] | None = None,
                    defense: list[float] | None = None) -> float:
@@ -518,7 +600,7 @@ class _TeamValues:
             if isinstance(card.football_card, FootballPlayDefinition):
                 offense = self.offense_values() + [self.play_value[card.football_card.card_id]]
                 return (self.deck_value(offense=offense) - base) * horizon
-            defense = self.defense_values() + [self.scheme_value[card.football_card.family]]
+            defense = self.defense_values() + [self.scheme_value[card.football_card.card_id]]
             return (self.deck_value(defense=defense) - base) * horizon
         if card.bonus_card is not None:
             value = self.bonus_value(card.bonus_card.action)

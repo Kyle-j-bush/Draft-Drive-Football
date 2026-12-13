@@ -403,9 +403,12 @@ def legacy_opponent_decks(
         family = rng.choice(scored[:pool_size])[1]
         return rng.choice(by_family[family])
 
+    # The pre-shopping decks held only Common cards (no plan step 22D effects).
+    plays = tuple(d for d in OFFENSIVE_PLAY_CATALOG.values() if d.effect is None)
+    schemes = tuple(d for d in DEFENSIVE_SCHEME_CATALOG.values() if d.effect is None)
     for index in range(extra_count):
-        play = weighted_choice(tuple(OFFENSIVE_PLAY_CATALOG.values()), is_offense=True)
-        scheme = weighted_choice(tuple(DEFENSIVE_SCHEME_CATALOG.values()), is_offense=False)
+        play = weighted_choice(plays, is_offense=True)
+        scheme = weighted_choice(schemes, is_offense=False)
         offense_cards.append(FootballCardCopy(
             f"ai:{game_number}:offense:purchased:{index + 1}", play.card_id))
         defense_cards.append(FootballCardCopy(

@@ -31,6 +31,7 @@ from src.engine.football_enums import (
     DefensiveSchemeAction,
     FootballAwaitedAction,
     FootballBonusCardAction,
+    FootballCardEffect,
     FootballCardFamily,
     FootballPerkDecision,
     FootballPlayerPerkKind,
@@ -332,6 +333,18 @@ def scheme_keyed_defense(activation: FootballPerkActivation) -> FootballTeamSide
     if activation.kind in DEFENSE_SCHEME_KEYED_PERKS:
         return activation.team
     return None
+
+
+def scheme_keyed_card_effect(effect: FootballCardEffect | None) -> bool:
+    """Whether a card effect's firing would reveal the defense's secret call (plan
+    step 22D): every defense-call effect (strong early, 3rd down). Like the
+    scheme-keyed perks, they work at resolution but nothing about them (a tag, a
+    callout, strip text, a Play Log line, a replay, a tooltip hint, YDS LIVE) is
+    ever shown to the offense; they add no perk activation at all. Play effects
+    depend only on what both sides know, so they are never keyed."""
+    from src.engine.football_card_effects import SCHEME_KEYED_CARD_EFFECTS
+
+    return effect in SCHEME_KEYED_CARD_EFFECTS
 
 
 def scheme_family(scheme: DefensiveSchemeAction) -> FootballCardFamily:

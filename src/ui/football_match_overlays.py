@@ -59,6 +59,7 @@ from src.ui.style import (
     MATCH_TEXT,
     TEXT_13,
 )
+from src.ui.football_card_tags import effect_text
 from src.ui.widgets import Button
 
 TOOLTIP_FONT_SIZE = TEXT_13
@@ -441,7 +442,9 @@ class MatchOverlaysMixin:
         if not lines:
             return
         definition = OFFENSIVE_PLAY_CATALOG[card_id]
+        effect = effect_text(definition)  # a plan step 22D card's effect, one sentence
         self.card_tip_rect = draw_card_tooltip(
             surface, lines, anchor, right_limit=surface.get_width() - 8,
-            title=definition.name, body=definition.description,
+            title=definition.name,
+            body=f"{definition.description} {effect}" if effect else definition.description,
         )

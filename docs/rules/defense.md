@@ -41,6 +41,28 @@ The human does see:
   `football_match_events.py`);
 * with Read Keys (L4), the deliberate exception, the rival's offensive hand.
 
+## Call cycles (plan step 22D)
+
+Two Uncommon calls per family stopped, each a normal call of its family (same
+contributors, same stops) with one effect (`football_card_effects.py`):
+
+| Effect | Tag | Rule | Toss / Option / Inside / Screen / Play-Action / Deep |
+|---|---|---|---|
+| Strong early | 1ST 3 SNAPS | Both players +3 power on the rival's first three snaps of the drive | Opening Edge / Opening Spy / Opening Front / Opening Screen Jump / Opening Robber / Opening Shell |
+| 3rd down | 3RD & 4TH DOWN | Both players +3 power on 3rd and 4th down | Third-Down Edge / Third-Down Spy / Short-Yardage Front / Third-Down Jump / Third-Down Robber / Third-and-Long Shell |
+
+* Tries are not snaps: neither effect applies on a two-point try. The snap count is
+  the offense's non-reversed snaps of the drive (`perk_history`), so a Green Dog swap
+  or Hard's mid-drive change keeps counting. A stopped play's defense multiplier
+  (×1.12) applies after the +3.
+* Applied only with the real call: resolution, and the defense's own reasoning (Hard's
+  matchup score, Green Dog). The blind estimate leaves it out, so YDS LIVE and every AI
+  offensive choice are unchanged by it.
+* Secret: the effect adds no perk activation, so no callout, strip text, Play Log
+  line, replay, or tooltip hint shows it; the human never learns whether a rival
+  call's effect fired. `scheme_keyed_card_effect` in `football_perk_context.py`
+  classes both effects as revealing the call. Tags show only on the human's own calls.
+
 ## The rival learns the human's habits (save format 10)
 
 Every AI defense picks its drive-start call from its hand by blending two things:

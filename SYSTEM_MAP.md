@@ -87,6 +87,7 @@ Folders: `src/engine/` (game rules, no pygame), `src/ui/` (pygame screens),
 - **Estimates:** [football_estimates.py](src/engine/football_estimates.py) (`calculate_match_play_estimate`,
   `calculate_blind_play_estimate`, `blind_player_perks`), [football_matchup.py](src/engine/football_matchup.py)
   (`calculate_matchup_power`). Tests: [test_secret_defense.py](tests/test_secret_defense.py).
+- **Card cycles:** [football_card_effects.py](src/engine/football_card_effects.py) (`FootballCardEffect` situational effects: `snap_situation`, `play_reading`, `scheme_reading`, `play_clock_seconds`); tags in [football_card_tags.py](src/ui/football_card_tags.py). Tests: [test_card_effects.py](tests/test_card_effects.py).
 - **Setups:** [football_setups.py](src/engine/football_setups.py) (`SETUP_RULES`). Tests: [test_setups.py](tests/test_setups.py).
 - **Rival habits:** [football_habits.py](src/engine/football_habits.py), `FootballAI.offense_guess`, `choose_defense_reset`.
   Tests: [test_rival_habits.py](tests/test_rival_habits.py).

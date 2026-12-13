@@ -80,7 +80,9 @@ def test_stable_seed_is_the_same_in_every_process() -> None:
     assert stable_seed(7, "herons", "draft") != stable_seed(7, "herons", "shop")
 
 
-@pytest.mark.parametrize("difficulty", list(D))
+@pytest.mark.parametrize("difficulty", [
+    d if d is D.EASY else pytest.param(d, marks=pytest.mark.slow) for d in D
+])
 def test_a_rival_rebuilds_identically_and_continues_its_own_season(difficulty) -> None:
     first = build_rival(5, TEAM, 12, difficulty)
     assert build_rival(5, TEAM, 12, difficulty) == first

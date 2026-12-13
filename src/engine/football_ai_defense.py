@@ -7,7 +7,9 @@ from src.engine.football_ai_settings import (
     EASY_GUESS_FLOOR,
     HABIT_WEIGHTS,
     HARD_CHAIN_GUESS,
+    STANDARD_CALL_EFFECT_WEIGHT,
     FootballAIDifficulty,
+    expected_call_effect_power,
 )
 from src.engine.football_decks import DEFENSIVE_SCHEME_CATALOG, OFFENSIVE_PLAY_CATALOG
 from src.engine.football_enums import (
@@ -118,7 +120,11 @@ class AIDefenseMixin:
         """
         family = DEFENSIVE_SCHEME_FAMILIES[scheme]
         if self.difficulty is not FootballAIDifficulty.HARD:
-            return guess[family]
+            # A call's own effect (plan step 22D) breaks near-ties: strong early
+            # always helps a drive's first snaps, 3rd down only on those downs.
+            return guess[family] + STANDARD_CALL_EFFECT_WEIGHT * expected_call_effect_power(
+                DEFENSIVE_SCHEME_CATALOG[scheme.value].effect
+            )
         scale = sum(self._situation_score(state, item) for item in FootballCardFamily)
         offense = self._roster_for_side(state, self._opponent(self.team_side))
         defense = self._roster_for_side(state, self.team_side)
@@ -209,6 +215,11 @@ class AIDefenseMixin:
         if likely is None:
             likely = self._likely_offensive_play_score(state, scheme)
         _, counters = matchup_for_scheme(scheme)
+        # The likely play is a Common card of the family (the cycle cards add
+        # their own effects, which would change this guess for every call).
+        counters = frozenset(
+            play for play in counters if OFFENSIVE_PLAY_CATALOG[play.value].effect is None
+        )
         revealed = (
             self.revealed_rival_plays(state)
             if self.difficulty is FootballAIDifficulty.HARD

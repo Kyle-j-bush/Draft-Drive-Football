@@ -323,6 +323,32 @@ class OffensivePlayAction(str, Enum):
     CORNER_ROUTE = "corner_route"
     DOUBLE_MOVE = "double_move"
     GO_BALL = "go_ball"
+    # Plan step 22D card cycles (Uncommon later downs and red zone, Rare two-minute
+    # and comeback), one per family; ``FootballCardEffect`` names each effect.
+    THIRD_DOWN_TOSS = "third_down_toss"
+    HURRY_UP_SWEEP = "hurry_up_sweep"
+    GOAL_LINE_PITCH = "goal_line_pitch"
+    COMEBACK_SWEEP = "comeback_sweep"
+    SHORT_YARDAGE_KEEPER = "short_yardage_keeper"
+    HURRY_UP_OPTION = "hurry_up_option"
+    GOAL_LINE_OPTION = "goal_line_option"
+    RALLY_OPTION = "rally_option"
+    FOURTH_DOWN_DIVE = "fourth_down_dive"
+    HURRY_UP_DRAW = "hurry_up_draw"
+    GOAL_LINE_PLUNGE = "goal_line_plunge"
+    RALLY_RUN = "rally_run"
+    THIRD_DOWN_SCREEN = "third_down_screen"
+    HURRY_UP_SCREEN = "hurry_up_screen"
+    RED_ZONE_SCREEN = "red_zone_screen"
+    COMEBACK_SCREEN = "comeback_screen"
+    THIRD_DOWN_PLAY_ACTION = "third_down_play_action"
+    HURRY_UP_BOOT = "hurry_up_boot"
+    RED_ZONE_PLAY_ACTION = "red_zone_play_action"
+    COMEBACK_PLAY_ACTION = "comeback_play_action"
+    THIRD_AND_LONG_SHOT = "third_and_long_shot"
+    TWO_MINUTE_BOMB = "two_minute_bomb"
+    FADE_ROUTE = "fade_route"
+    HAIL_MARY = "hail_mary"
 
 
 class DefensiveSchemeAction(str, Enum):
@@ -350,6 +376,35 @@ class DefensiveSchemeAction(str, Enum):
     HOT_BLITZ = "hot_blitz"
     THREE_DEEP_BLITZ = "three_deep_blitz"
     PREVENT_COVERAGE = "prevent_coverage"
+    # Plan step 22D call cycles (both Uncommon), one per family stopped.
+    OPENING_EDGE = "opening_edge"
+    THIRD_DOWN_EDGE = "third_down_edge"
+    OPENING_SPY = "opening_spy"
+    THIRD_DOWN_SPY = "third_down_spy"
+    OPENING_FRONT = "opening_front"
+    SHORT_YARDAGE_FRONT = "short_yardage_front"
+    OPENING_SCREEN_JUMP = "opening_screen_jump"
+    THIRD_DOWN_SCREEN_JUMP = "third_down_screen_jump"
+    OPENING_ROBBER = "opening_robber"
+    THIRD_DOWN_ROBBER = "third_down_robber"
+    OPENING_SHELL = "opening_shell"
+    THIRD_AND_LONG_SHELL = "third_and_long_shell"
+
+
+class FootballCardEffect(str, Enum):
+    """A play's or defense call's situational effect (plan step 22D). Common cards
+    have none. Rules: ``football_card_effects``; docs/rules/plays.md and defense.md."""
+
+    LATER_DOWNS = "later_downs"
+    TWO_MINUTE = "two_minute"
+    RED_ZONE = "red_zone"
+    COMEBACK = "comeback"
+    STRONG_EARLY = "strong_early"
+    THIRD_DOWN = "third_down"
+
+    @property
+    def defensive(self) -> bool:
+        return self in (FootballCardEffect.STRONG_EARLY, FootballCardEffect.THIRD_DOWN)
 
 
 class FootballBonusCardAction(str, Enum):
@@ -408,6 +463,30 @@ OFFENSIVE_PLAY_FAMILIES = MappingProxyType(
         OffensivePlayAction.CORNER_ROUTE: FootballCardFamily.DEEP_PASS,
         OffensivePlayAction.DOUBLE_MOVE: FootballCardFamily.DEEP_PASS,
         OffensivePlayAction.GO_BALL: FootballCardFamily.DEEP_PASS,
+        OffensivePlayAction.THIRD_DOWN_TOSS: FootballCardFamily.TOSS_RUN,
+        OffensivePlayAction.HURRY_UP_SWEEP: FootballCardFamily.TOSS_RUN,
+        OffensivePlayAction.GOAL_LINE_PITCH: FootballCardFamily.TOSS_RUN,
+        OffensivePlayAction.COMEBACK_SWEEP: FootballCardFamily.TOSS_RUN,
+        OffensivePlayAction.SHORT_YARDAGE_KEEPER: FootballCardFamily.OPTION,
+        OffensivePlayAction.HURRY_UP_OPTION: FootballCardFamily.OPTION,
+        OffensivePlayAction.GOAL_LINE_OPTION: FootballCardFamily.OPTION,
+        OffensivePlayAction.RALLY_OPTION: FootballCardFamily.OPTION,
+        OffensivePlayAction.FOURTH_DOWN_DIVE: FootballCardFamily.INSIDE_RUN,
+        OffensivePlayAction.HURRY_UP_DRAW: FootballCardFamily.INSIDE_RUN,
+        OffensivePlayAction.GOAL_LINE_PLUNGE: FootballCardFamily.INSIDE_RUN,
+        OffensivePlayAction.RALLY_RUN: FootballCardFamily.INSIDE_RUN,
+        OffensivePlayAction.THIRD_DOWN_SCREEN: FootballCardFamily.SCREEN_PASS,
+        OffensivePlayAction.HURRY_UP_SCREEN: FootballCardFamily.SCREEN_PASS,
+        OffensivePlayAction.RED_ZONE_SCREEN: FootballCardFamily.SCREEN_PASS,
+        OffensivePlayAction.COMEBACK_SCREEN: FootballCardFamily.SCREEN_PASS,
+        OffensivePlayAction.THIRD_DOWN_PLAY_ACTION: FootballCardFamily.PA_PASS,
+        OffensivePlayAction.HURRY_UP_BOOT: FootballCardFamily.PA_PASS,
+        OffensivePlayAction.RED_ZONE_PLAY_ACTION: FootballCardFamily.PA_PASS,
+        OffensivePlayAction.COMEBACK_PLAY_ACTION: FootballCardFamily.PA_PASS,
+        OffensivePlayAction.THIRD_AND_LONG_SHOT: FootballCardFamily.DEEP_PASS,
+        OffensivePlayAction.TWO_MINUTE_BOMB: FootballCardFamily.DEEP_PASS,
+        OffensivePlayAction.FADE_ROUTE: FootballCardFamily.DEEP_PASS,
+        OffensivePlayAction.HAIL_MARY: FootballCardFamily.DEEP_PASS,
     }
 )
 
@@ -437,6 +516,18 @@ DEFENSIVE_SCHEME_FAMILIES = MappingProxyType(
         DefensiveSchemeAction.COVER_TWO_SHELL: FootballCardFamily.DEEP_PASS,
         DefensiveSchemeAction.QUARTERS_COVERAGE: FootballCardFamily.DEEP_PASS,
         DefensiveSchemeAction.PREVENT_COVERAGE: FootballCardFamily.DEEP_PASS,
+        DefensiveSchemeAction.OPENING_EDGE: FootballCardFamily.TOSS_RUN,
+        DefensiveSchemeAction.THIRD_DOWN_EDGE: FootballCardFamily.TOSS_RUN,
+        DefensiveSchemeAction.OPENING_SPY: FootballCardFamily.OPTION,
+        DefensiveSchemeAction.THIRD_DOWN_SPY: FootballCardFamily.OPTION,
+        DefensiveSchemeAction.OPENING_FRONT: FootballCardFamily.INSIDE_RUN,
+        DefensiveSchemeAction.SHORT_YARDAGE_FRONT: FootballCardFamily.INSIDE_RUN,
+        DefensiveSchemeAction.OPENING_SCREEN_JUMP: FootballCardFamily.SCREEN_PASS,
+        DefensiveSchemeAction.THIRD_DOWN_SCREEN_JUMP: FootballCardFamily.SCREEN_PASS,
+        DefensiveSchemeAction.OPENING_ROBBER: FootballCardFamily.PA_PASS,
+        DefensiveSchemeAction.THIRD_DOWN_ROBBER: FootballCardFamily.PA_PASS,
+        DefensiveSchemeAction.OPENING_SHELL: FootballCardFamily.DEEP_PASS,
+        DefensiveSchemeAction.THIRD_AND_LONG_SHELL: FootballCardFamily.DEEP_PASS,
     }
 )
 

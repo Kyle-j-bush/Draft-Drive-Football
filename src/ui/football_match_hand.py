@@ -47,10 +47,11 @@ from src.engine.football_decks import (
 )
 from src.ui.football_player_perks import activation_preview_note
 from src.engine.football_bonus_cards import bonus_card_required
-from src.engine.football_clock import adjusted_offensive_play_clock_seconds
+from src.engine.football_card_effects import play_clock_seconds, snap_situation
 from src.engine.football_estimates import calculate_blind_play_estimate
 from src.engine.football_player_catalog import PLAYER_TYPES_BY_PERK
 from src.ui.football_card_faces import bonus_face, draw_card_face, play_face, scheme_face
+from src.ui.football_card_tags import play_tag, scheme_tag
 from src.ui.football_match_energy import human_energy, refill_flash_start, tooltip_energy_line
 from src.ui.football_match_events import whole_yards
 from src.ui.football_match_interaction import MatchInteraction
@@ -525,8 +526,10 @@ class HandView:
             )
             # Two-point tries and overtime are untimed.
             untimed = conversion or match.period >= 3
-            seconds = None if untimed else adjusted_offensive_play_clock_seconds(
-                definition.clock_seconds, match.team_a_coach_upgrades
+            # The card's clock with coach upgrades, then its effect (two-minute: half).
+            seconds = None if untimed else play_clock_seconds(
+                definition.action, match.team_a_coach_upgrades,
+                snap_situation(match, FootballTeamSide.TEAM_A),
             )
             # Your own perks first, then the rival's that change this card.
             ordered = sorted(
@@ -631,11 +634,12 @@ class HandView:
                 perk_positions=preview.perk_positions if not fallback else frozenset(),
                 band_text="FALLBACK" if fallback else None,
                 flash=self._flash,
+                tag=None if fallback else play_tag(definition, match),
             )
         else:
             definition = DEFENSIVE_SCHEME_CATALOG[card.card_id]
             face = scheme_face(definition, bars={position: energy[position] for position in definition.contributors},
-                               flash=self._flash)
+                               flash=self._flash, tag=None if fallback else scheme_tag(definition, match))
             if fallback:
                 face = replace(face, band_text="FALLBACK", band_color=MATCH_FOCUS)
         edge = MATCH_FOCUS if highlighted or active_slot else (

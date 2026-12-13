@@ -113,16 +113,26 @@ def _match_state(**overrides) -> FootballMatchState:
 
 
 def test_every_named_card_has_stable_family_identity_and_family_matchups() -> None:
-    assert len(OFFENSIVE_PLAY_CATALOG) == 36
-    assert len(DEFENSIVE_SCHEME_CATALOG) == 24
-    assert len({definition.name for definition in OFFENSIVE_PLAY_CATALOG.values()}) == 36
-    assert len({definition.name for definition in DEFENSIVE_SCHEME_CATALOG.values()}) == 24
+    # 36 Common plays and 24 Common calls, plus plan step 22D's 24 plays (4 per
+    # family) and 12 calls (2 per family stopped).
+    assert len(OFFENSIVE_PLAY_CATALOG) == 60
+    assert len(DEFENSIVE_SCHEME_CATALOG) == 36
+    assert len({definition.name for definition in OFFENSIVE_PLAY_CATALOG.values()}) == 60
+    assert len({definition.name for definition in DEFENSIVE_SCHEME_CATALOG.values()}) == 36
     assert Counter(
         definition.family for definition in OFFENSIVE_PLAY_CATALOG.values()
+        if definition.effect is None
     ) == {family: 6 for family in FootballCardFamily}
     assert Counter(
         definition.family for definition in DEFENSIVE_SCHEME_CATALOG.values()
+        if definition.effect is None
     ) == {family: 4 for family in FootballCardFamily}
+    assert Counter(
+        definition.family for definition in OFFENSIVE_PLAY_CATALOG.values()
+    ) == {family: 10 for family in FootballCardFamily}
+    assert Counter(
+        definition.family for definition in DEFENSIVE_SCHEME_CATALOG.values()
+    ) == {family: 6 for family in FootballCardFamily}
     assert set(OFFENSIVE_PLAY_CATALOG) == {action.value for action in OffensivePlayAction}
     assert set(DEFENSIVE_SCHEME_CATALOG) == {
         action.value for action in DefensiveSchemeAction
@@ -216,7 +226,7 @@ def test_bootleg_keeper_is_now_an_option_run() -> None:
     assert estimate.expected_yards > option_estimate.expected_yards
 
 
-def test_all_play_and_scheme_catalog_offers_are_common_without_changing_player_rarity() -> None:
+def test_play_and_scheme_offers_are_common_unless_a_cycle_card_without_changing_player_rarity() -> None:
     shop = FootballShop(_roster("Catalog"), seed=23)
     playbook_cards = tuple(
         card
@@ -227,7 +237,14 @@ def test_all_play_and_scheme_catalog_offers_are_common_without_changing_player_r
     assert len(playbook_cards) == (
         len(OFFENSIVE_PLAY_CATALOG) + len(DEFENSIVE_SCHEME_CATALOG)
     )
-    assert all(card.rarity is FootballShopRarity.COMMON for card in playbook_cards)
+    # The Common base stays Common; plan step 22D's cards are Uncommon or Rare.
+    assert all(
+        card.rarity is FootballShopRarity.COMMON
+        for card in playbook_cards if card.football_card.effect is None
+    )
+    assert Counter(
+        card.rarity for card in playbook_cards if card.football_card.effect is not None
+    ) == {FootballShopRarity.UNCOMMON: 24, FootballShopRarity.RARE: 12}
     assert all(card.cost == 2 for card in playbook_cards)
     assert any(
         card.rarity is FootballShopRarity.UNCOMMON

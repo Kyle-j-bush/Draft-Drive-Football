@@ -31,7 +31,7 @@ from src.engine.football_enums import (
 from src.engine.football_fatigue import bonus_card_owners, is_tired, team_energy
 from src.engine.football_perk_context import scheme_keyed_defense
 from src.engine.football_clock import (
-    adjusted_offensive_play_clock_seconds,
+    card_clock_seconds,
     full_clock_seconds,
     is_two_minute_warning,
 )
@@ -282,9 +282,7 @@ def clock_note(match: FootballMatchState, index: int) -> str:
         return ""
     side = offense_side(event, previous)
     upgrades = match.team_a_coach_upgrades if side is HUMAN_SIDE else match.team_b_coach_upgrades
-    card = adjusted_offensive_play_clock_seconds(
-        OFFENSIVE_PLAY_CATALOG[result.offensive_play.value].clock_seconds, upgrades,
-    )
+    card = card_clock_seconds(match, event, upgrades)  # two-minute plays: half time
     if used >= card:
         return ""
     if result.incomplete:

@@ -25,6 +25,7 @@ from src.engine.football_setups import (
     set_up_families,
     setup_effect,
 )
+from src.engine.football_decks import DEFENSIVE_SCHEME_CATALOG
 from src.engine.football_estimates import (
     calculate_blind_play_estimate,
     calculate_match_play_estimate,
@@ -145,7 +146,8 @@ def test_setups_end_with_the_drive() -> None:
 
 def test_setups_are_in_yds_live_and_never_depend_on_the_call() -> None:
     state = _after((P.RB_RUN,)).state
-    for scheme in D:
+    # Every Common call (a step 22D call's own power would move the yards too).
+    for scheme in (scheme for scheme in D if DEFENSIVE_SCHEME_CATALOG[scheme.value].effect is None):
         delta = (
             calculate_match_play_estimate(state, P.PA_PASS, scheme=scheme).yards_on_success
             - _without_setup(state, P.PA_PASS, scheme=scheme).yards_on_success

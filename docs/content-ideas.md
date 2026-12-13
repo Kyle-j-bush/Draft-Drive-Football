@@ -32,14 +32,17 @@ plays, the secret-defense rule for calls, stable card IDs, and tests.
 ## Offensive plays (one for each of the six families: 30 new cards)
 
 ### Easy
-- [ ] **Better on later downs** (Uncommon). Weak on 1st and 2nd down, strong on 3rd and
-  4th.
-- [ ] **Two-minute play** (Rare). Inside the last 2:00 of a half it uses half its normal
+- [x] **Better on later downs** (Uncommon). Weak on 1st and 2nd down, strong on 3rd and
+  4th. Built in 22D: Third-Down Toss, Short-Yardage Keeper, Fourth-Down Dive,
+  Third-Down Screen, Third-Down Play Fake, Third-and-Long Shot.
+- [x] **Two-minute play** (Rare). Inside the last 2:00 of a half it uses half its normal
   clock time.
-- [ ] **Red-zone play** (Uncommon). Inside the rival's 20 it lowers its players'
+- [x] **Red-zone play** (Uncommon). Inside the rival's 20 it lowers its players'
   volatility; outside it, it raises their volatility.
-- [ ] **Comeback play** (Rare). +1 power to its players for every point you trail by,
-  with no cap (decided 2026-12-12: a team down 21 rarely comes back anyway).
+- [x] **Comeback play** (Rare). +1 power to its players for every point you trail by,
+  with no cap (decided 2026-12-12: a team down 21 rarely comes back anyway). Built in
+  22D: Comeback Sweep, Rally Option, Rally Run, Comeback Screen, Comeback Play Fake,
+  Hail Mary.
 
 ### Medium
 - [ ] **Grows each time you run it** (Rare). +1 yard for each earlier call of this play
@@ -48,10 +51,11 @@ plays, the secret-defense rule for calls, stable card IDs, and tests.
 ## Defense calls (one for each of the six families stopped: 36 new cards)
 
 ### Easy
-- [ ] **Strong early in the drive** (Uncommon). +3 power to each
+- [x] **Strong early in the drive** (Uncommon). +3 power to each
   of its players on the rival's first three snaps of the drive, normal after.
-- [ ] **3rd-down call** (Uncommon, like its twin "better on later downs"). +3 power to
-  each of its players on 3rd and 4th down.
+- [x] **3rd-down call** (Uncommon, like its twin "better on later downs"). +3 power to
+  each of its players on 3rd and 4th down. Built in 22D: Third-Down Edge, Third-Down
+  Spy, Short-Yardage Front, Third-Down Jump, Third-Down Robber, Third-and-Long Shell.
 
 ### Medium
 - [ ] **Punishes repeats** (Uncommon). If the rival calls the same family twice in a row,

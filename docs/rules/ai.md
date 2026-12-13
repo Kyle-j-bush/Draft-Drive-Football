@@ -79,5 +79,22 @@ rivals buy no Uncommon, Rare, or Very Rare cards.
 * A Rare Transfer adds the gap between its perk's worth and the current player's
   (`perk_power`: the plan step 22C power perks by `PERK_POWER`, other specialist perks
   2.0, Basic 0).
+* A cycle play is valued at its family's value plus what its effect adds over a
+  representative season of snaps (`AI_LATE_DOWN_SHARE`, `AI_TWO_MINUTE_SHARE`,
+  `AI_RED_ZONE_SHARE`, `AI_BEHIND_SHARE` at `AI_BEHIND_MARGIN`, off-situation snaps
+  weighted `AI_OFF_SITUATION_WEIGHT`, saved clock at `AI_CLOCK_SECOND_YARDS`), measured
+  with the blind estimate with and without card effects. A cycle call adds the expected
+  value of its effect (`expected_call_effect_power`). Shop values are per card id.
 * Discards are valued low on purpose (`OPPONENT_DISCARD_VALUE`) so the human normally
   picks a defense call from at least two cards.
+
+## Playing cycle cards
+
+* Offense stays blind: a play's effect is in its blind estimate, so every difficulty
+  sees it. Easy and Standard also add `STANDARD_CARD_EFFECT_WEIGHT` × the effect's
+  blind yards (with minus without effects), and late in a half a two-minute card's
+  saved seconds count for a trailing team and against a leading one.
+* Defense: Easy and Standard break near ties toward a call whose effect is worth more
+  (`STANDARD_CALL_EFFECT_WEIGHT` × `expected_call_effect_power`). Hard's matchup score
+  reads the real effect at resolution time like any perk; its guess at the human's
+  likely play counts Common plays only.

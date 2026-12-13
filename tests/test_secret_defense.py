@@ -278,7 +278,9 @@ def test_card_numbers_use_the_blind_estimate(tmp_path: Path) -> None:
 
 # -- the AI's offense is blind ----------------------------------------------------------------
 
-@pytest.mark.parametrize("difficulty", [FootballAIDifficulty.STANDARD, FootballAIDifficulty.HARD])
+@pytest.mark.parametrize("difficulty", [
+    FootballAIDifficulty.STANDARD, pytest.param(FootballAIDifficulty.HARD, marks=pytest.mark.slow),
+])
 @pytest.mark.parametrize("defense", [
     (K.EDGE_SET, K.SIDELINE_HELP, K.SAFETY_BLITZ), (K.FRESH_LEGS, K.INSPIRE, K.DOWNHILL_FILL),
 ])

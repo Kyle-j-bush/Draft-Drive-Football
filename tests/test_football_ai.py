@@ -582,8 +582,10 @@ def test_hard_defense_breaks_tied_variant_scores_deterministically(
         defense,
     )
 
+    # The likely play is a Common card (the step 22D cards' effects are left out).
     expected_play = max(
-        DEFENSIVE_SCHEME_CATALOG["deep_pass"].counters,
+        (action for action in DEFENSIVE_SCHEME_CATALOG["deep_pass"].counters
+         if OFFENSIVE_PLAY_CATALOG[action.value].effect is None),
         key=lambda action: action.value,
     )
     assert selected_plays == [expected_play]

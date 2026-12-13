@@ -50,6 +50,7 @@ from src.engine.football_estimates import calculate_standardized_play_estimate
 from src.ui.football_coach_perks import (
     coach_modifier_rows, coach_perk_rules, coach_perk_short, modifier_text,
 )
+from src.ui.football_card_tags import EFFECT_TEXT, TAG_TEXT
 from src.ui.football_coach_upgrade_details import coach_upgrade_detail_sections
 from src.ui.football_display import _POSITION_LABELS
 from src.ui.football_player_upgrade_details import stat_value
@@ -378,6 +379,13 @@ def _contributors(definition: FootballPlayDefinition | FootballSchemeDefinition)
     return ", ".join(position_name(p) for p in definition.contributors)
 
 
+def _effect_rows(definition) -> tuple[tuple[str, str], ...]:
+    """A plan step 22D card's tag and its effect in one plain sentence."""
+    if definition.effect is None:
+        return ()
+    return ((TAG_TEXT[definition.effect], EFFECT_TEXT[definition.effect]),)
+
+
 def play_inspect(definition: FootballPlayDefinition, rarity: object | None, cost: int | None,
                  art: ArtPainter | None = None, extra: tuple[tuple[str, str], ...] = ()) -> InspectContent:
     yards = calculate_standardized_play_estimate(definition.action).expected_yards
@@ -386,6 +394,7 @@ def play_inspect(definition: FootballPlayDefinition, rarity: object | None, cost
         ("Contributors", _contributors(definition)),
         ("Expected yards", f"~{yards:.1f} yards (standardized neutral estimate)"),
         ("Clock", f"{definition.clock_seconds} seconds (incomplete passes use 5)"),
+        *_effect_rows(definition),
         *extra,
     ), art, tag=f"Offensive play / {definition.family.label}")
 
@@ -396,6 +405,7 @@ def scheme_inspect(definition: FootballSchemeDefinition, rarity: object | None, 
         ("Defense call", definition.description),
         ("Stops", f"{definition.family.label} plays"),
         ("Contributors", _contributors(definition)),
+        *_effect_rows(definition),
         *extra,
     ), art, tag="Defense call")
 

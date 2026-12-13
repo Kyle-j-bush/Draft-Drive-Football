@@ -96,6 +96,35 @@ def _event_offense(state: FootballMatchState, event: FootballMatchEvent) -> Foot
     return event.possession
 
 
+def card_clock_seconds(
+    state: FootballMatchState,
+    event: FootballMatchEvent,
+    upgrades: tuple[FootballCoachUpgradeEffect, ...],
+) -> int:
+    """The card time ``event``'s snap ran on: the card's clock with the coach clock
+    upgrades, halved (rounded up) for a two-minute play snapped in the last 2:00
+    of a half (plan step 22D), read from the event before it."""
+    from src.engine.football_card_effects import (
+        FootballCardEffectReading,
+        TWO_MINUTE_CLOCK_SCALE,
+        scaled_play_clock,
+        two_minute_clock_applies,
+    )
+    from src.engine.football_enums import FootballCardEffect
+
+    play = event.play_result.offensive_play
+    definition = OFFENSIVE_PLAY_CATALOG[play.value]
+    seconds = adjusted_offensive_play_clock_seconds(definition.clock_seconds, upgrades)
+    if definition.effect is not FootballCardEffect.TWO_MINUTE:
+        return seconds
+    index = event.sequence - 1  # sequences count from 1
+    events = state.match_events
+    before = events[index - 1] if 1 <= index <= len(events) else None
+    if before is None or not two_minute_clock_applies(before.period, before.game_clock_seconds):
+        return seconds
+    return scaled_play_clock(seconds, FootballCardEffectReading(True, clock_scale=TWO_MINUTE_CLOCK_SCALE))
+
+
 def full_clock_seconds(state: FootballMatchState, event: FootballMatchEvent) -> int | None:
     """The clock ``event``'s snap or kick would have used with time to spare.
 
@@ -124,9 +153,7 @@ def full_clock_seconds(state: FootballMatchState, event: FootballMatchEvent) -> 
         if offense is FootballTeamSide.TEAM_A
         else state.team_b_coach_upgrades
     )
-    seconds = adjusted_offensive_play_clock_seconds(
-        OFFENSIVE_PLAY_CATALOG[result.offensive_play.value].clock_seconds, upgrades,
-    )
+    seconds = card_clock_seconds(state, event, upgrades)
     for activation in result.perk_activations:
         if activation.kind is FootballPlayerPerkKind.HURRY_UP_CAPTAIN:
             seconds = int(activation.value)

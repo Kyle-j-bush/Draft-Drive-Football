@@ -11,6 +11,7 @@ from src.engine.football_enums import (
     DEFENSIVE_SCHEME_FAMILIES,
     DefensiveSchemeAction,
     FootballBonusCardAction,
+    FootballCardEffect,
     FootballCardFamily,
     FootballPosition,
     matchup_for_play,
@@ -42,6 +43,8 @@ class FootballPlayDefinition:
     family: FootballCardFamily
     base_yards: float
     clock_seconds: int
+    # A situational effect (plan step 22D); None on the Common cards.
+    effect: FootballCardEffect | None = None
 
     @property
     def card_id(self) -> str:
@@ -73,6 +76,10 @@ class FootballPlayDefinition:
             self.clock_seconds, int
         ) or self.clock_seconds <= 0:
             raise ValueError("Play clock duration must be a positive integer.")
+        if self.effect is not None and (
+            not isinstance(self.effect, FootballCardEffect) or self.effect.defensive
+        ):
+            raise ValueError("A play's effect must be an offensive FootballCardEffect.")
 
 
 @dataclass(frozen=True)
@@ -83,6 +90,7 @@ class FootballSchemeDefinition:
     contributors: tuple[FootballPosition, ...]
     family: FootballCardFamily
     counters: frozenset[OffensivePlayAction]
+    effect: FootballCardEffect | None = None  # plan step 22D; None on the Commons
 
     @property
     def card_id(self) -> str:
@@ -111,6 +119,10 @@ class FootballSchemeDefinition:
         contributors, counters = matchup_for_scheme(self.action)
         if self.contributors != contributors or self.counters != counters:
             raise ValueError("Scheme contributors and counters must match its family.")
+        if self.effect is not None and (
+            not isinstance(self.effect, FootballCardEffect) or not self.effect.defensive
+        ):
+            raise ValueError("A defense call's effect must be a defensive FootballCardEffect.")
 
 
 def _play(
@@ -119,6 +131,7 @@ def _play(
     description: str,
     base_yards: float,
     clock_seconds: int,
+    effect: FootballCardEffect | None = None,
 ) -> FootballPlayDefinition:
     contributors, _ = matchup_for_play(action)
     return FootballPlayDefinition(
@@ -129,6 +142,7 @@ def _play(
         OFFENSIVE_PLAY_FAMILIES[action],
         base_yards,
         clock_seconds,
+        effect,
     )
 
 
@@ -136,6 +150,7 @@ def _scheme(
     action: DefensiveSchemeAction,
     name: str,
     description: str,
+    effect: FootballCardEffect | None = None,
 ) -> FootballSchemeDefinition:
     contributors, counters = matchup_for_scheme(action)
     return FootballSchemeDefinition(
@@ -145,6 +160,7 @@ def _scheme(
         contributors,
         DEFENSIVE_SCHEME_FAMILIES[action],
         counters,
+        effect,
     )
 
 
@@ -404,6 +420,201 @@ OFFENSIVE_PLAY_CATALOG = MappingProxyType(
                 13.2,
                 34,
             ),
+            # Plan step 22D: each uses its family's average Common base yards and
+            # clock (FAMILY_AVERAGE_PLAYS in the tests), so the effect is the only
+            # difference.
+            _play(
+                OffensivePlayAction.THIRD_DOWN_TOSS,
+                "Third-Down Toss",
+                "The back takes a late-down pitch wide when the defense sits inside.",
+                6.7,
+                22,
+                FootballCardEffect.LATER_DOWNS,
+            ),
+            _play(
+                OffensivePlayAction.HURRY_UP_SWEEP,
+                "Hurry-Up Sweep",
+                "A no-huddle sweep that gets the back to the sideline fast.",
+                6.7,
+                22,
+                FootballCardEffect.TWO_MINUTE,
+            ),
+            _play(
+                OffensivePlayAction.GOAL_LINE_PITCH,
+                "Goal-Line Pitch",
+                "A tight pitch to the edge built for the short field.",
+                6.7,
+                22,
+                FootballCardEffect.RED_ZONE,
+            ),
+            _play(
+                OffensivePlayAction.COMEBACK_SWEEP,
+                "Comeback Sweep",
+                "The back runs harder to the edge with the game slipping away.",
+                6.7,
+                22,
+                FootballCardEffect.COMEBACK,
+            ),
+            _play(
+                OffensivePlayAction.SHORT_YARDAGE_KEEPER,
+                "Short-Yardage Keeper",
+                "The quarterback keeps it on a late down to grind out the line to gain.",
+                6.8,
+                22,
+                FootballCardEffect.LATER_DOWNS,
+            ),
+            _play(
+                OffensivePlayAction.HURRY_UP_OPTION,
+                "Hurry-Up Option",
+                "A quick option read run from the no-huddle.",
+                6.8,
+                22,
+                FootballCardEffect.TWO_MINUTE,
+            ),
+            _play(
+                OffensivePlayAction.GOAL_LINE_OPTION,
+                "Goal-Line Option",
+                "A tight option read that attacks the goal line.",
+                6.8,
+                22,
+                FootballCardEffect.RED_ZONE,
+            ),
+            _play(
+                OffensivePlayAction.RALLY_OPTION,
+                "Rally Option",
+                "The quarterback takes the option into his own hands to rally the team.",
+                6.8,
+                22,
+                FootballCardEffect.COMEBACK,
+            ),
+            _play(
+                OffensivePlayAction.FOURTH_DOWN_DIVE,
+                "Fourth-Down Dive",
+                "The back dives behind the line when the yards matter most.",
+                6.2,
+                21,
+                FootballCardEffect.LATER_DOWNS,
+            ),
+            _play(
+                OffensivePlayAction.HURRY_UP_DRAW,
+                "Hurry-Up Draw",
+                "A quick draw from the no-huddle that keeps the clock moving fast.",
+                6.2,
+                21,
+                FootballCardEffect.TWO_MINUTE,
+            ),
+            _play(
+                OffensivePlayAction.GOAL_LINE_PLUNGE,
+                "Goal-Line Plunge",
+                "The line fires low and the back plunges for the short field.",
+                6.2,
+                21,
+                FootballCardEffect.RED_ZONE,
+            ),
+            _play(
+                OffensivePlayAction.RALLY_RUN,
+                "Rally Run",
+                "The line and back dig in harder the further behind the team falls.",
+                6.2,
+                21,
+                FootballCardEffect.COMEBACK,
+            ),
+            _play(
+                OffensivePlayAction.THIRD_DOWN_SCREEN,
+                "Third-Down Screen",
+                "A late-down screen that lets the rush run past the back.",
+                6.2,
+                23,
+                FootballCardEffect.LATER_DOWNS,
+            ),
+            _play(
+                OffensivePlayAction.HURRY_UP_SCREEN,
+                "Hurry-Up Screen",
+                "A quick no-huddle screen to the sideline.",
+                6.2,
+                23,
+                FootballCardEffect.TWO_MINUTE,
+            ),
+            _play(
+                OffensivePlayAction.RED_ZONE_SCREEN,
+                "Red-Zone Screen",
+                "A tight screen with blockers set for the short field.",
+                6.2,
+                23,
+                FootballCardEffect.RED_ZONE,
+            ),
+            _play(
+                OffensivePlayAction.COMEBACK_SCREEN,
+                "Comeback Screen",
+                "The back and receiver push harder after the catch when the team trails.",
+                6.2,
+                23,
+                FootballCardEffect.COMEBACK,
+            ),
+            _play(
+                OffensivePlayAction.THIRD_DOWN_PLAY_ACTION,
+                "Third-Down Play Fake",
+                "A late-down run fake that catches the defense crowding the line.",
+                8.0,
+                30,
+                FootballCardEffect.LATER_DOWNS,
+            ),
+            _play(
+                OffensivePlayAction.HURRY_UP_BOOT,
+                "Hurry-Up Boot",
+                "A quick bootleg from the no-huddle toward the sideline.",
+                8.0,
+                30,
+                FootballCardEffect.TWO_MINUTE,
+            ),
+            _play(
+                OffensivePlayAction.RED_ZONE_PLAY_ACTION,
+                "Red-Zone Play-Action",
+                "A short-field run fake with a tight throwing window.",
+                8.0,
+                30,
+                FootballCardEffect.RED_ZONE,
+            ),
+            _play(
+                OffensivePlayAction.COMEBACK_PLAY_ACTION,
+                "Comeback Play Fake",
+                "The line sells the fake harder the further behind the team falls.",
+                8.0,
+                30,
+                FootballCardEffect.COMEBACK,
+            ),
+            _play(
+                OffensivePlayAction.THIRD_AND_LONG_SHOT,
+                "Third-and-Long Shot",
+                "A late-down shot downfield when the defense expects it least.",
+                12.2,
+                32,
+                FootballCardEffect.LATER_DOWNS,
+            ),
+            _play(
+                OffensivePlayAction.TWO_MINUTE_BOMB,
+                "Two-Minute Bomb",
+                "A quick deep throw from the no-huddle toward the sideline.",
+                12.2,
+                32,
+                FootballCardEffect.TWO_MINUTE,
+            ),
+            _play(
+                OffensivePlayAction.FADE_ROUTE,
+                "Fade Route",
+                "A lofted throw to the back corner built for the short field.",
+                12.2,
+                32,
+                FootballCardEffect.RED_ZONE,
+            ),
+            _play(
+                OffensivePlayAction.HAIL_MARY,
+                "Hail Mary",
+                "The quarterback heaves it deep when the team needs points most.",
+                12.2,
+                32,
+                FootballCardEffect.COMEBACK,
+            ),
         )
     }
 )
@@ -412,8 +623,8 @@ DEFENSIVE_SCHEME_CATALOG = MappingProxyType(
     {
         definition.card_id: definition
         for definition in (
-            _scheme(action, name, description)
-            for action, name, description in (
+            _scheme(*entry)
+            for entry in (
                 (
                     DefensiveSchemeAction.SHORT_PASS,
                     "Edge Force",
@@ -533,6 +744,78 @@ DEFENSIVE_SCHEME_CATALOG = MappingProxyType(
                     DefensiveSchemeAction.PREVENT_COVERAGE,
                     "Prevent Coverage",
                     "Safeties and corners protect against deep vertical routes.",
+                ),
+                (
+                    DefensiveSchemeAction.OPENING_EDGE,
+                    "Opening Edge",
+                    "Linebackers and corners fly to the edge on the first snaps of the drive.",
+                    FootballCardEffect.STRONG_EARLY,
+                ),
+                (
+                    DefensiveSchemeAction.THIRD_DOWN_EDGE,
+                    "Third-Down Edge",
+                    "Linebackers and corners seal the edge on the late downs.",
+                    FootballCardEffect.THIRD_DOWN,
+                ),
+                (
+                    DefensiveSchemeAction.OPENING_SPY,
+                    "Opening Spy",
+                    "Safeties and D-line shadow the quarterback hard on the first snaps of the drive.",
+                    FootballCardEffect.STRONG_EARLY,
+                ),
+                (
+                    DefensiveSchemeAction.THIRD_DOWN_SPY,
+                    "Third-Down Spy",
+                    "Safeties and D-line spy the quarterback on the late downs.",
+                    FootballCardEffect.THIRD_DOWN,
+                ),
+                (
+                    DefensiveSchemeAction.OPENING_FRONT,
+                    "Opening Front",
+                    "D-line and linebackers attack the gaps on the first snaps of the drive.",
+                    FootballCardEffect.STRONG_EARLY,
+                ),
+                (
+                    DefensiveSchemeAction.SHORT_YARDAGE_FRONT,
+                    "Short-Yardage Front",
+                    "D-line and linebackers load the box on the late downs.",
+                    FootballCardEffect.THIRD_DOWN,
+                ),
+                (
+                    DefensiveSchemeAction.OPENING_SCREEN_JUMP,
+                    "Opening Screen Jump",
+                    "D-line and corners jump screen routes on the first snaps of the drive.",
+                    FootballCardEffect.STRONG_EARLY,
+                ),
+                (
+                    DefensiveSchemeAction.THIRD_DOWN_SCREEN_JUMP,
+                    "Third-Down Jump",
+                    "D-line and corners sit on the screen on the late downs.",
+                    FootballCardEffect.THIRD_DOWN,
+                ),
+                (
+                    DefensiveSchemeAction.OPENING_ROBBER,
+                    "Opening Robber",
+                    "A low safety jumps the play fake on the first snaps of the drive.",
+                    FootballCardEffect.STRONG_EARLY,
+                ),
+                (
+                    DefensiveSchemeAction.THIRD_DOWN_ROBBER,
+                    "Third-Down Robber",
+                    "A low safety robs the play fake on the late downs.",
+                    FootballCardEffect.THIRD_DOWN,
+                ),
+                (
+                    DefensiveSchemeAction.OPENING_SHELL,
+                    "Opening Shell",
+                    "Safeties and corners take away the deep shot on the first snaps of the drive.",
+                    FootballCardEffect.STRONG_EARLY,
+                ),
+                (
+                    DefensiveSchemeAction.THIRD_AND_LONG_SHELL,
+                    "Third-and-Long Shell",
+                    "Safeties and corners sink deep on the late downs.",
+                    FootballCardEffect.THIRD_DOWN,
                 ),
             )
         )

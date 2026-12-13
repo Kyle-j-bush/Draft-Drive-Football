@@ -337,6 +337,12 @@ FRESH_GREEN = GREEN
 REFILL_GREEN = pygame.Color(176, 255, 188)
 CARD_BONUS_FILL = PANEL_LO
 CARD_TIRED_FILL = pygame.Color(66, 36, 26)
+# A plan step 22D card's situation tag ("3RD & 4TH DOWN"): gold while its effect
+# applies on the current snap, dim while it doesn't, plain outside a match.
+CARD_TAG_ON = YELLOW
+CARD_TAG_OFF = MUTED
+CARD_TAG_PLAIN = WHITE
+CARD_TAG_SIZE = 17  # the narrow font (TEXT_9)
 
 
 # -- Match field -----------------------------------------------------------------

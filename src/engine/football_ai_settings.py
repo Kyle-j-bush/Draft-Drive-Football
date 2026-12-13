@@ -30,6 +30,10 @@ HARD_CHAIN_GUESS = 0.15
 # Standard's offense nudges its play score toward set-up plays (and away from
 # repeats) by this much per yard-equivalent of setup (Hard sees it in its estimate).
 STANDARD_SETUP_WEIGHT = 0.35
+# Easy and Standard's nudge toward a plan step 22D play whose effect helps this
+# snap (and away from one whose effect hurts): this times the yards the effect
+# adds to the blind estimate, plus a two-minute play's saved clock when it matters.
+STANDARD_CARD_EFFECT_WEIGHT = 0.35
 # Standard's offense steers away from a card whose most tired contributor has lost
 # bars: 0.35 x (-3 x bars lost) (docs/card-energy-redesign-proposal.md §2.3).
 STANDARD_FATIGUE_WEIGHT = 0.35
@@ -109,3 +113,42 @@ def energy_card_restores(energy, card_bars: float) -> float:
     """Bars an energy card giving ``card_bars`` to each offensive player would
     actually restore (each player capped at four)."""
     return sum(min(card_bars, FULL_BARS - energy[position]) for position in OFFENSIVE_POSITIONS)
+
+
+# Plan step 22D card effects, as the AI values them: the share of a team's snaps
+# where each situation holds (first guesses; step 23 tunes them). Shopping values
+# a card as its family's value plus share x the effect's yards per snap there;
+# an effect that hurts off its situation (later downs' -5) counts at
+# AI_OFF_SITUATION_WEIGHT, because the AI's play choice (the blind estimate, which
+# includes the effect) mostly calls another card then.
+AI_LATE_DOWN_SHARE = 0.25  # snaps on 3rd or 4th down
+AI_TWO_MINUTE_SHARE = 0.12  # snaps in the last 2:00 of a half
+AI_RED_ZONE_SHARE = 0.12  # snaps inside the rival's 20
+AI_BEHIND_SHARE = 0.40  # snaps while trailing
+AI_BEHIND_MARGIN = 7.0  # the average deficit then
+AI_OFF_SITUATION_WEIGHT = 0.5
+# Yards one saved second of clock is worth (a two-minute play saves half its clock).
+AI_CLOCK_SECOND_YARDS = 0.05
+# Standard's defense call breaks near-ties toward a call whose effect helps: this
+# times the effect's expected power per snap of the drive
+# (``expected_call_effect_power``) is added to its guess.
+STANDARD_CALL_EFFECT_WEIGHT = 0.01
+
+
+def expected_call_effect_power(effect) -> float:
+    """The power a defense call's effect adds to each of its players per rival snap,
+    on average over a drive: strong early on the first 3 of about
+    ``AVERAGE_DRIVE_SNAPS`` snaps, 3rd down on the late-down share."""
+    from src.engine.football_card_effects import (
+        STRONG_EARLY_POWER,
+        STRONG_EARLY_SNAPS,
+        THIRD_DOWN_POWER,
+    )
+    from src.engine.football_enums import FootballCardEffect
+    from src.engine.football_fatigue import AVERAGE_DRIVE_SNAPS
+
+    if effect is FootballCardEffect.STRONG_EARLY:
+        return STRONG_EARLY_POWER * min(1.0, STRONG_EARLY_SNAPS / AVERAGE_DRIVE_SNAPS)
+    if effect is FootballCardEffect.THIRD_DOWN:
+        return THIRD_DOWN_POWER * AI_LATE_DOWN_SHARE
+    return 0.0

@@ -47,11 +47,49 @@ tackle-for-loss chance, breakaway chance and gain range, and stop penalties are 
 
 * Named cards in a family share contributors, counters, coach interactions, and
   resolution rules. Offensive variants differ only by name and
-  flavor, base yardage, and clock duration.
-* Every play and defense-call shop card is Common. Bonus and energy cards have
-  their own rarities.
+  flavor, base yardage, clock duration, and (cycle cards) one situational effect.
+* The 36 plays and 24 defense calls of the base set are Common and have no effect.
+  The cycle cards below are Uncommon or Rare ([shop.md](shop.md)). Bonus and energy
+  cards have their own rarities. Starting decks hold only base cards.
 * Keep card IDs stable. Preserve each owned copy's `card_id` and `copy_id` through
   hand, AI, simulation, and event history.
+
+## Card cycles (plan step 22D)
+
+`FootballCardEffect` on the definition; the rules are in `football_card_effects.py`.
+One play per family for each effect; each uses its family's average Common base
+yards and clock (rounded: yards to 0.1, clock half up), so the effect is the only
+difference. Defense-call cycles: [defense.md](defense.md#call-cycles-plan-step-22d).
+
+| Effect | Rarity | Tag | Rule |
+|---|---|---|---|
+| Later downs | Uncommon | 3RD & 4TH DOWN | Both players −5 power on 1st and 2nd down, +5 on 3rd and 4th; no change on a try |
+| Two-minute | Rare | LAST 2:00 | In the last 2:00 of either half (clock ≤ 120, periods 1-2, never overtime) the play uses half its clock, rounded up |
+| Red zone | Uncommon | RED ZONE | Snap 20 yards or fewer from the goal line (tries included): its players' volatility ×0.5; anywhere else ×1.25 |
+| Comeback | Rare | WHEN BEHIND | Both players +1 power per point the offense trails by at the snap, no cap; nothing when tied or ahead |
+
+| Family | Later downs | Two-minute | Red zone | Comeback |
+|---|---|---|---|---|
+| Toss Run | Third-Down Toss | Hurry-Up Sweep | Goal-Line Pitch | Comeback Sweep |
+| Option | Short-Yardage Keeper | Hurry-Up Option | Goal-Line Option | Rally Option |
+| Inside Run | Fourth-Down Dive | Hurry-Up Draw | Goal-Line Plunge | Rally Run |
+| Screen | Third-Down Screen | Hurry-Up Screen | Red-Zone Screen | Comeback Screen |
+| Play-Action | Third-Down Play Fake | Hurry-Up Boot | Red-Zone Play-Action | Comeback Play Fake |
+| Deep | Third-and-Long Shot | Two-Minute Bomb | Fade Route | Hail Mary |
+
+* Power is flat power on each of the card's two players, added with the perks' before
+  energy (`calculate_matchup_power`'s `offense_card_power`). Volatility multiplies the
+  offense players' share of the spread, before the 1-yard floor.
+* Two-minute clock: the card's clock with coach clock upgrades, then halved; Hurry-Up
+  Captain's cap and added seconds (Four-Minute Drill, Keep It Inbounds) come after.
+  Incomplete passes keep their 5 seconds. `play_clock_seconds` is the one rule for
+  resolution, the hand's CLOCK, clock notes (`card_clock_seconds`), and the AI.
+* A play's effect reads only what both teams know, so `calculate_match_play_estimate`
+  applies it everywhere: resolution, YDS LIVE and the tooltip (the blind estimate),
+  and every AI offensive choice. Its situation (`snap_situation`) is the down, period,
+  clock, score, field position, and the offense's snap number in the drive (from
+  `perk_history`, so a Green Dog swap or Hard's change doesn't restart it). Nothing is
+  saved.
 
 ## Coach perks on plays
 
@@ -103,3 +141,6 @@ tries, kicks, and bonus cards are not snaps.
 * Preview notes keep only perks whose firing does not depend on the call.
 * Resolution and engine perk effects use the real
   call. AI defense (scheme choice, Green Dog) is unchanged by this.
+* The blind estimate includes the play's own effect but never a defense call's
+  (`rested_defense` leaves it out); `card_effects=False` gives the estimate without
+  either (the AI's measure of what an effect adds).

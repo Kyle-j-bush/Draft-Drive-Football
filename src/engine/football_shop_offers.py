@@ -6,7 +6,7 @@ from src.engine.football_enums import FootballCoachUpgradeKind, FootballPosition
 from src.engine.football_player_catalog import roll_transfer_stats
 from src.engine.football_playoffs import FINAL_GAME_NUMBER, REGULAR_SEASON_GAMES
 from src.engine.football_shop_models import (
-    PLAY_SCHEME_RARITY_WEIGHTS,
+    PLAY_SCHEME_GROUP_WEIGHTS,
     RARITY_WEIGHTS,
     REMOVE_ONE_CARD_CHANCE,
     FootballShopCard,
@@ -14,6 +14,7 @@ from src.engine.football_shop_models import (
     FootballShopSection,
     FootballShopSectionState,
     FootballShopSlotState,
+    is_cycle_card,
     unlocked_rarities,
 )
 
@@ -219,19 +220,21 @@ class ShopOffersMixin:
                     return self._choose_entry(by_rarity[rarity])
             return self._choose_entry(by_rarity[available_rarities[-1]])
 
-        # Roll over the unlocked rarities only, so an early shop always rolls
-        # an offered rarity; an unlocked rarity with an empty pool still
-        # leaves the slot empty, as before.
-        weights = dict(PLAY_SCHEME_RARITY_WEIGHTS)
+        # Roll over the groups of the unlocked rarities only, so an early shop
+        # always rolls an offered rarity; an unlocked group with an empty pool
+        # still leaves the slot empty, as before.
+        weights = dict(PLAY_SCHEME_GROUP_WEIGHTS)
         if removal is not None:
-            weights[FootballShopRarity.RARE] -= round(REMOVE_ONE_CARD_CHANCE * 100)
-        total_weight = sum(weights[rarity] for rarity in unlocked)
+            weights[(FootballShopRarity.RARE, False)] -= round(REMOVE_ONE_CARD_CHANCE * 100)
+        groups = [group for group in weights if group[0] in unlocked]
+        total_weight = sum(weights[group] for group in groups)
         roll = self._rng.random() * total_weight
-        for rarity in unlocked:
-            roll -= weights[rarity]
+        for group in groups:
+            roll -= weights[group]
             if roll < 0:
-                rarity_pool = by_rarity[rarity]
-                return self._rng.choice(rarity_pool) if rarity_pool else None
+                rarity, cycle = group
+                pool = [card for card in by_rarity[rarity] if is_cycle_card(card) is cycle]
+                return self._rng.choice(pool) if pool else None
         return None
 
     def _choose_entry(self, cards: list[FootballShopCard]) -> FootballShopCard:
