@@ -42,12 +42,21 @@ from src.engine.football_ai_settings import (
     AI_OFF_SITUATION_WEIGHT,
     AI_RED_ZONE_SHARE,
     AI_TWO_MINUTE_SHARE,
+    AI_GROWS_RUNS,
+    AI_REPEAT_SHARE,
     FootballAIDifficulty,
     difficulty_power_offset,
     expected_call_effect_power,
+    expected_first_down_count,
+    expected_stays_up_count,
+    tires_drive_bars,
 )
 from src.engine.football_card_effects import (
     COMEBACK_POWER_PER_POINT,
+    FIRST_DOWN_POWER,
+    GROWS_YARDS_PER_RUN,
+    REPEAT_YARDS,
+    STAYS_UP_POWER_PER_SNAP,
     LATER_DOWNS_POWER,
     OUTSIDE_RED_ZONE_VOLATILITY,
     RED_ZONE_VOLATILITY,
@@ -425,6 +434,8 @@ def _play_effect_yards(gain, family: FootballCardFamily) -> dict:
         E.COMEBACK: AI_BEHIND_SHARE * comeback,
         E.TWO_MINUTE: AI_TWO_MINUTE_SHARE * clock * (1.0 - TWO_MINUTE_CLOCK_SCALE)
         * AI_CLOCK_SECOND_YARDS,
+        # Plan step 22E: its yards at the count a Grows card averages when called.
+        E.GROWS: gain(yardage_bonus=AI_GROWS_RUNS * GROWS_YARDS_PER_RUN),
     }
 
 
@@ -433,12 +444,31 @@ def _scheme_effect_yards(gain) -> dict:
     for both players (``gain``) times the snaps it helps on average
     (``expected_call_effect_power`` / the effect's power)."""
     E = FootballCardEffect
+    strong_early = gain(defense_card_power=STRONG_EARLY_POWER)
+    third_down = gain(defense_card_power=THIRD_DOWN_POWER)
+    # Plan step 22E: power counts scale strong early's gain (yards are linear in
+    # power away from the -5 / 25 clamps), which keeps rival building cheap.
+    per_power = strong_early / STRONG_EARLY_POWER
     return {
-        E.STRONG_EARLY: gain(defense_card_power=STRONG_EARLY_POWER)
-        * expected_call_effect_power(E.STRONG_EARLY) / STRONG_EARLY_POWER,
-        E.THIRD_DOWN: gain(defense_card_power=THIRD_DOWN_POWER)
-        * expected_call_effect_power(E.THIRD_DOWN) / THIRD_DOWN_POWER,
+        E.STRONG_EARLY: strong_early * expected_call_effect_power(E.STRONG_EARLY) / STRONG_EARLY_POWER,
+        E.THIRD_DOWN: third_down * expected_call_effect_power(E.THIRD_DOWN) / THIRD_DOWN_POWER,
+        # The counts expected per snap over an average drive, the repeat share of
+        # -4 yards, and what the rival's drained contributors lose.
+        E.STAYS_UP: per_power * STAYS_UP_POWER_PER_SNAP * expected_stays_up_count(),
+        E.FIRST_DOWNS: per_power * FIRST_DOWN_POWER * expected_first_down_count(),
+        E.PUNISHES_REPEATS: AI_REPEAT_SHARE * gain(yardage_bonus=REPEAT_YARDS),
+        E.TIRES: _tires_yards(gain),
     }
+
+
+def _tires_yards(gain) -> float:
+    """A Tires call's expected yards saved per rival snap: what the rival's typical
+    contributor loses to the bars it drains, on average over the snaps they play in
+    a drive (``tires_drive_bars``). Power kept is linear in bars above the last bar,
+    so that is the gain of a fresh player missing the average extra drain."""
+    bars = tires_drive_bars()
+    extra = sum(normal - drained for normal, drained in bars) / len(bars)
+    return gain(offense_energy={position: FULL_BARS - extra for position in FootballPosition})
 
 
 class _TeamValues:

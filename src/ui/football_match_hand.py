@@ -639,7 +639,8 @@ class HandView:
         else:
             definition = DEFENSIVE_SCHEME_CATALOG[card.card_id]
             face = scheme_face(definition, bars={position: energy[position] for position in definition.contributors},
-                               flash=self._flash, tag=None if fallback else scheme_tag(definition, match))
+                               flash=self._flash,
+                               tag=None if fallback else scheme_tag(definition, match, in_force=active_slot))
             if fallback:
                 face = replace(face, band_text="FALLBACK", band_color=MATCH_FOCUS)
         edge = MATCH_FOCUS if highlighted or active_slot else (

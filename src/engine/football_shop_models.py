@@ -60,19 +60,20 @@ RARITY_WEIGHTS = MappingProxyType(
 )
 
 # Plays & Schemes rolls one of these groups: (rarity, cycle card?). A cycle card
-# is a play or defense call with an effect (plan step 22D); the rest are the
-# Common plays and calls and the bonus and energy cards. Bonus and energy cards
-# keep their old weights (24 / 12 / 6), and the old Common 58 is split between the
-# Common plays and calls and the new cycle cards. Rare bonus includes Remove One
-# Card's 4 (``REMOVE_ONE_CARD_CHANCE``). Groups of a locked rarity drop out and
-# the rest keep their proportions.
+# is a play or defense call with an effect (plan steps 22D and 22E, which share
+# each rarity's group); the rest are the Common plays and calls and the bonus and
+# energy cards. Bonus and energy cards keep their old weights (24 / 12 / 6), and
+# the old Common 58 is split between the Common plays and calls and the cycle
+# cards. Rare bonus includes Remove One Card's 4 (``REMOVE_ONE_CARD_CHANCE``).
+# Groups of a locked rarity drop out and the rest keep their proportions.
 PLAY_SCHEME_GROUP_WEIGHTS = MappingProxyType(
     {
-        (FootballShopRarity.COMMON, False): 34,
+        (FootballShopRarity.COMMON, False): 31,
         (FootballShopRarity.UNCOMMON, True): 16,
         (FootballShopRarity.UNCOMMON, False): 24,
         (FootballShopRarity.RARE, True): 8,
         (FootballShopRarity.RARE, False): 12,
+        (FootballShopRarity.VERY_RARE, True): 3,
         (FootballShopRarity.VERY_RARE, False): 6,
     }
 )
@@ -85,7 +86,7 @@ PLAY_SCHEME_RARITY_WEIGHTS = MappingProxyType({
 
 
 def is_cycle_card(card: "FootballShopCard") -> bool:
-    """A play or defense-call shop card with a situational effect (plan step 22D)."""
+    """A play or defense-call shop card with an effect (plan steps 22D and 22E)."""
     return card.football_card is not None and card.football_card.effect is not None
 
 

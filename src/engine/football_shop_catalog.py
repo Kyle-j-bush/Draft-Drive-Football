@@ -44,7 +44,7 @@ from src.engine.football_shop_models import (
 from src.engine.save_data import UnsupportedSave
 
 
-# Plan step 22D: the cycle cards' rarities by effect; the Common base has none.
+# Plan steps 22D and 22E: the cycle cards' rarities by effect; the Common base has none.
 CARD_EFFECT_RARITIES = MappingProxyType({
     FootballCardEffect.LATER_DOWNS: FootballShopRarity.UNCOMMON,
     FootballCardEffect.RED_ZONE: FootballShopRarity.UNCOMMON,
@@ -52,6 +52,12 @@ CARD_EFFECT_RARITIES = MappingProxyType({
     FootballCardEffect.THIRD_DOWN: FootballShopRarity.UNCOMMON,
     FootballCardEffect.TWO_MINUTE: FootballShopRarity.RARE,
     FootballCardEffect.COMEBACK: FootballShopRarity.RARE,
+    # Plan step 22E.
+    FootballCardEffect.PUNISHES_REPEATS: FootballShopRarity.UNCOMMON,
+    FootballCardEffect.GROWS: FootballShopRarity.RARE,
+    FootballCardEffect.STAYS_UP: FootballShopRarity.RARE,
+    FootballCardEffect.FIRST_DOWNS: FootballShopRarity.RARE,
+    FootballCardEffect.TIRES: FootballShopRarity.VERY_RARE,
 })
 
 

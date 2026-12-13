@@ -32,9 +32,9 @@ Code: `football_shop.py`, `football_shop_models.py`, `football_shop_catalog.py`,
 | Shop before week | Adds | So these appear |
 |---|---|---|
 | 1-2 | Common | |
-| 3 | Uncommon | Draws, Breather, later-downs, red-zone, strong-early, and 3rd-down cycle cards |
-| 5 | Rare | Opponent Discard, Water Break, two-minute and comeback cycle cards |
-| 7 | Very Rare | the Draw & Discards, Challenge, Second Wind |
+| 3 | Uncommon | Draws, Breather, later-downs, red-zone, strong-early, 3rd-down, and punishes-repeats cycle cards |
+| 5 | Rare | Opponent Discard, Water Break, two-minute, comeback, grows, stays-up, and stronger-when-they-convert cycle cards |
+| 7 | Very Rare | the Draw & Discards, Challenge, Second Wind, tires-the-rival calls |
 | playoffs | everything | |
 
 * It covers every shop item (player upgrades, plays & schemes with bonus and energy
@@ -45,11 +45,20 @@ Code: `football_shop.py`, `football_shop_models.py`, `football_shop_catalog.py`,
   have eligible cards. Plays & Schemes rolls `PLAY_SCHEME_GROUP_WEIGHTS` (keyed by rarity and
   whether the card is a cycle play or call, `is_cycle_card`) over the groups of the
   unlocked rarities only, then a card from that group; an unlocked group with an empty
-  pool still leaves the slot empty. With everything unlocked: Common 34, Uncommon cycle
-  cards 16, Uncommon bonus and energy cards 24, Rare cycle cards 8, Rare bonus and
-  energy cards (Remove One Card's 4 included) 12, Very Rare 6, so bonus and energy
-  cards keep their old odds. `PLAY_SCHEME_RARITY_WEIGHTS` is the per-rarity sum
-  (34/40/20/6).
+  pool still leaves the slot empty. With everything unlocked:
+
+  | Group | Weight |
+  |---|---|
+  | Common plays and calls | 31 |
+  | Uncommon cycle plays and calls (22D and 22E share it) | 16 |
+  | Uncommon bonus and energy cards | 24 |
+  | Rare cycle plays and calls (shared) | 8 |
+  | Rare bonus and energy cards (Remove One Card's 4 included) | 12 |
+  | Very Rare cycle calls (22E's tires-the-rival calls) | 3 |
+  | Very Rare bonus and energy cards | 6 |
+
+  So bonus and energy cards keep their old odds. `PLAY_SCHEME_RARITY_WEIGHTS` is the
+  per-rarity sum (31/40/20/9).
 * Remove One Card ignores the lock. While it can be offered, each Plays & Schemes slot
   first rolls it at `REMOVE_ONE_CARD_CHANCE` (4%, its old share as one of three Rare
   cards), and those 4 points come out of the Rare bonus and energy group, so with everything unlocked

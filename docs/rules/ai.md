@@ -85,6 +85,16 @@ rivals buy no Uncommon, Rare, or Very Rare cards.
   weighted `AI_OFF_SITUATION_WEIGHT`, saved clock at `AI_CLOCK_SECOND_YARDS`), measured
   with the blind estimate with and without card effects. A cycle call adds the expected
   value of its effect (`expected_call_effect_power`). Shop values are per card id.
+* Plan step 22E (first guesses for step 23): a Grows play adds its yards at
+  `AI_GROWS_RUNS` (1) earlier runs. A call's effect is valued over an average
+  six-snap drive with `AI_FIRST_DOWN_SHARE` (0.30) of snaps converting: Stays up at its
+  expected count since the last first down (`expected_stays_up_count`, about 1.2),
+  Stronger when they convert at the first downs expected so far
+  (`expected_first_down_count`, 0.75), Punishes repeats at −4 yards on
+  `AI_REPEAT_SHARE` (0.10) of snaps, and Tires the rival by what the rival's
+  every-other-snap contributor loses at the bars it drains (`tires_drive_bars`:
+  4 / 3½ / 3 bars become 4 / 3 / 2) against the reference offense. Its Common twin is
+  always worth less, and Tires is worth the most (about 1.6 yards a snap).
 * Discards are valued low on purpose (`OPPONENT_DISCARD_VALUE`) so the human normally
   picks a defense call from at least two cards.
 
@@ -97,4 +107,8 @@ rivals buy no Uncommon, Rare, or Very Rare cards.
 * Defense: Easy and Standard break near ties toward a call whose effect is worth more
   (`STANDARD_CALL_EFFECT_WEIGHT` × `expected_call_effect_power`). Hard's matchup score
   reads the real effect at resolution time like any perk; its guess at the human's
-  likely play counts Common plays only.
+  likely play counts Common plays only. The 22E calls build over a drive (or drain
+  energy), which one snap's score can't see at the drive's start, so Hard adds
+  `HARD_CALL_EFFECT_YARDS_WEIGHT` (1.2) × their expected yards a snap
+  (`DRIVE_LONG_CALL_EFFECTS` in `football_ai_defense.py`).
+* A Grows play needs nothing extra: its real count is in the blind estimate.

@@ -572,7 +572,7 @@ def _draw_scheme_tag(
     text = fit_text(text, match_font(TEXT_13), font_width)
     label = _tag(surface, text, (geometry.playing.right - 10, geometry.turf.top + 18), fill,
                  ink=ink, font_size=TEXT_13, align="right")
-    tag = scheme_tag(definition, match)  # your own call's situation tag (plan step 22D)
+    tag = scheme_tag(definition, match, in_force=True)  # your own call's tag (steps 22D-E)
     if tag is not None:
         _tag(surface, tag.text, (label.right, label.bottom + 12), MATCH_PANEL_DEEP,
              ink=tag_color(tag), font_size=TEXT_13, align="right")

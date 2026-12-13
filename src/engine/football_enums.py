@@ -349,6 +349,13 @@ class OffensivePlayAction(str, Enum):
     TWO_MINUTE_BOMB = "two_minute_bomb"
     FADE_ROUTE = "fade_route"
     HAIL_MARY = "hail_mary"
+    # Plan step 22E: Rare grows-each-time-you-run-it plays, one per family.
+    STAPLE_TOSS = "staple_toss"
+    STAPLE_OPTION = "staple_option"
+    STAPLE_DIVE = "staple_dive"
+    STAPLE_SCREEN = "staple_screen"
+    STAPLE_PLAY_FAKE = "staple_play_fake"
+    STAPLE_SHOT = "staple_shot"
 
 
 class DefensiveSchemeAction(str, Enum):
@@ -389,6 +396,33 @@ class DefensiveSchemeAction(str, Enum):
     THIRD_DOWN_ROBBER = "third_down_robber"
     OPENING_SHELL = "opening_shell"
     THIRD_AND_LONG_SHELL = "third_and_long_shell"
+    # Plan step 22E call cycles, one per family stopped: punishes repeats
+    # (Uncommon), stays up and stronger when they convert (Rare), tires the rival
+    # (Very Rare).
+    SCOUTED_EDGE = "scouted_edge"
+    SCOUTED_SPY = "scouted_spy"
+    SCOUTED_FRONT = "scouted_front"
+    SCOUTED_SCREEN = "scouted_screen"
+    SCOUTED_ROBBER = "scouted_robber"
+    SCOUTED_SHELL = "scouted_shell"
+    IRON_EDGE = "iron_edge"
+    IRON_SPY = "iron_spy"
+    IRON_FRONT = "iron_front"
+    IRON_SCREEN = "iron_screen"
+    IRON_ROBBER = "iron_robber"
+    IRON_SHELL = "iron_shell"
+    GRUDGE_EDGE = "grudge_edge"
+    GRUDGE_SPY = "grudge_spy"
+    GRUDGE_FRONT = "grudge_front"
+    GRUDGE_SCREEN = "grudge_screen"
+    GRUDGE_ROBBER = "grudge_robber"
+    GRUDGE_SHELL = "grudge_shell"
+    GRIND_EDGE = "grind_edge"
+    GRIND_SPY = "grind_spy"
+    GRIND_FRONT = "grind_front"
+    GRIND_SCREEN = "grind_screen"
+    GRIND_ROBBER = "grind_robber"
+    GRIND_SHELL = "grind_shell"
 
 
 class FootballCardEffect(str, Enum):
@@ -401,10 +435,23 @@ class FootballCardEffect(str, Enum):
     COMEBACK = "comeback"
     STRONG_EARLY = "strong_early"
     THIRD_DOWN = "third_down"
+    # Plan step 22E (counts rebuilt from match events; nothing saved).
+    GROWS = "grows"
+    PUNISHES_REPEATS = "punishes_repeats"
+    STAYS_UP = "stays_up"
+    FIRST_DOWNS = "first_downs"
+    TIRES = "tires"
 
     @property
     def defensive(self) -> bool:
-        return self in (FootballCardEffect.STRONG_EARLY, FootballCardEffect.THIRD_DOWN)
+        return self in (
+            FootballCardEffect.STRONG_EARLY,
+            FootballCardEffect.THIRD_DOWN,
+            FootballCardEffect.PUNISHES_REPEATS,
+            FootballCardEffect.STAYS_UP,
+            FootballCardEffect.FIRST_DOWNS,
+            FootballCardEffect.TIRES,
+        )
 
 
 class FootballBonusCardAction(str, Enum):
@@ -487,6 +534,12 @@ OFFENSIVE_PLAY_FAMILIES = MappingProxyType(
         OffensivePlayAction.TWO_MINUTE_BOMB: FootballCardFamily.DEEP_PASS,
         OffensivePlayAction.FADE_ROUTE: FootballCardFamily.DEEP_PASS,
         OffensivePlayAction.HAIL_MARY: FootballCardFamily.DEEP_PASS,
+        OffensivePlayAction.STAPLE_TOSS: FootballCardFamily.TOSS_RUN,
+        OffensivePlayAction.STAPLE_OPTION: FootballCardFamily.OPTION,
+        OffensivePlayAction.STAPLE_DIVE: FootballCardFamily.INSIDE_RUN,
+        OffensivePlayAction.STAPLE_SCREEN: FootballCardFamily.SCREEN_PASS,
+        OffensivePlayAction.STAPLE_PLAY_FAKE: FootballCardFamily.PA_PASS,
+        OffensivePlayAction.STAPLE_SHOT: FootballCardFamily.DEEP_PASS,
     }
 )
 
@@ -528,6 +581,30 @@ DEFENSIVE_SCHEME_FAMILIES = MappingProxyType(
         DefensiveSchemeAction.THIRD_DOWN_ROBBER: FootballCardFamily.PA_PASS,
         DefensiveSchemeAction.OPENING_SHELL: FootballCardFamily.DEEP_PASS,
         DefensiveSchemeAction.THIRD_AND_LONG_SHELL: FootballCardFamily.DEEP_PASS,
+        DefensiveSchemeAction.SCOUTED_EDGE: FootballCardFamily.TOSS_RUN,
+        DefensiveSchemeAction.SCOUTED_SPY: FootballCardFamily.OPTION,
+        DefensiveSchemeAction.SCOUTED_FRONT: FootballCardFamily.INSIDE_RUN,
+        DefensiveSchemeAction.SCOUTED_SCREEN: FootballCardFamily.SCREEN_PASS,
+        DefensiveSchemeAction.SCOUTED_ROBBER: FootballCardFamily.PA_PASS,
+        DefensiveSchemeAction.SCOUTED_SHELL: FootballCardFamily.DEEP_PASS,
+        DefensiveSchemeAction.IRON_EDGE: FootballCardFamily.TOSS_RUN,
+        DefensiveSchemeAction.IRON_SPY: FootballCardFamily.OPTION,
+        DefensiveSchemeAction.IRON_FRONT: FootballCardFamily.INSIDE_RUN,
+        DefensiveSchemeAction.IRON_SCREEN: FootballCardFamily.SCREEN_PASS,
+        DefensiveSchemeAction.IRON_ROBBER: FootballCardFamily.PA_PASS,
+        DefensiveSchemeAction.IRON_SHELL: FootballCardFamily.DEEP_PASS,
+        DefensiveSchemeAction.GRUDGE_EDGE: FootballCardFamily.TOSS_RUN,
+        DefensiveSchemeAction.GRUDGE_SPY: FootballCardFamily.OPTION,
+        DefensiveSchemeAction.GRUDGE_FRONT: FootballCardFamily.INSIDE_RUN,
+        DefensiveSchemeAction.GRUDGE_SCREEN: FootballCardFamily.SCREEN_PASS,
+        DefensiveSchemeAction.GRUDGE_ROBBER: FootballCardFamily.PA_PASS,
+        DefensiveSchemeAction.GRUDGE_SHELL: FootballCardFamily.DEEP_PASS,
+        DefensiveSchemeAction.GRIND_EDGE: FootballCardFamily.TOSS_RUN,
+        DefensiveSchemeAction.GRIND_SPY: FootballCardFamily.OPTION,
+        DefensiveSchemeAction.GRIND_FRONT: FootballCardFamily.INSIDE_RUN,
+        DefensiveSchemeAction.GRIND_SCREEN: FootballCardFamily.SCREEN_PASS,
+        DefensiveSchemeAction.GRIND_ROBBER: FootballCardFamily.PA_PASS,
+        DefensiveSchemeAction.GRIND_SHELL: FootballCardFamily.DEEP_PASS,
     }
 )
 

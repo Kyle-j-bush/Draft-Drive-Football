@@ -135,20 +135,89 @@ AI_CLOCK_SECOND_YARDS = 0.05
 STANDARD_CALL_EFFECT_WEIGHT = 0.01
 
 
+# Plan step 22E, the same way (first guesses for step 23): the share of rival
+# snaps that convert a first down, and that repeat the family of their previous
+# snap this drive; the Grows count a Grows card averages when it is called; and
+# the typical rival contributor a Tires call drains.
+AI_FIRST_DOWN_SHARE = 0.30
+AI_REPEAT_SHARE = 0.10
+AI_GROWS_RUNS = 1.0
+AI_TYPICAL_POWER = 50.0
+AI_TYPICAL_STAMINA = 0.5
+# Hard's defense adds this x the yards a drive-long 22E call effect is expected to
+# save per snap (``expected_call_effect_power`` as yards), which its one-snap
+# matchup estimate can't see at the drive's start.
+HARD_CALL_EFFECT_YARDS_WEIGHT = 1.2
+
+
+def _drive_snaps():
+    from src.engine.football_fatigue import AVERAGE_DRIVE_SNAPS
+
+    return range(AVERAGE_DRIVE_SNAPS)
+
+
+def expected_stays_up_count() -> float:
+    """A Stays-up call's average count per rival snap over an average drive: the
+    expected run of snaps without a first down before each snap, capped."""
+    from src.engine.football_card_effects import STAYS_UP_CAP
+
+    miss = 1.0 - AI_FIRST_DOWN_SHARE
+    counts = [sum(miss ** run for run in range(1, min(snap, STAYS_UP_CAP) + 1)) for snap in _drive_snaps()]
+    return sum(counts) / len(counts)
+
+
+def expected_first_down_count() -> float:
+    """A Stronger-when-they-convert call's average count per rival snap over an
+    average drive: the first downs expected before each snap (no cap)."""
+    counts = [AI_FIRST_DOWN_SHARE * snap for snap in _drive_snaps()]
+    return sum(counts) / len(counts)
+
+
+def tires_drive_bars() -> tuple[tuple[float, float], ...]:
+    """(normal, drained) bars of the average rival contributor (called on every
+    other snap of an average drive) at each snap they play, without and with a
+    Tires call's extra drain."""
+    from src.engine.football_fatigue import OFFENSE_BAR_COST, TIRES_EXTRA_BARS, average_drive_bars
+
+    return tuple(
+        (average_drive_bars(snap), average_drive_bars(snap, OFFENSE_BAR_COST + TIRES_EXTRA_BARS))
+        for snap in _drive_snaps() if snap % 2 == 0
+    )
+
+
 def expected_call_effect_power(effect) -> float:
     """The power a defense call's effect adds to each of its players per rival snap,
-    on average over a drive: strong early on the first 3 of about
-    ``AVERAGE_DRIVE_SNAPS`` snaps, 3rd down on the late-down share."""
+    on average over a drive (or its power equivalent): strong early on the first 3
+    of about ``AVERAGE_DRIVE_SNAPS`` snaps, 3rd down on the late-down share; stays
+    up and stronger when they convert by their expected counts; punishes repeats'
+    yards on the repeat share; tires the rival's typical contributors' lost power."""
     from src.engine.football_card_effects import (
+        FIRST_DOWN_POWER,
+        REPEAT_YARDS,
+        STAYS_UP_POWER_PER_SNAP,
         STRONG_EARLY_POWER,
         STRONG_EARLY_SNAPS,
         THIRD_DOWN_POWER,
     )
     from src.engine.football_enums import FootballCardEffect
-    from src.engine.football_fatigue import AVERAGE_DRIVE_SNAPS
+    from src.engine.football_fatigue import AVERAGE_DRIVE_SNAPS, power_kept
+    from src.engine.football_rules import POWER_YARDAGE_MULTIPLIER
 
     if effect is FootballCardEffect.STRONG_EARLY:
         return STRONG_EARLY_POWER * min(1.0, STRONG_EARLY_SNAPS / AVERAGE_DRIVE_SNAPS)
     if effect is FootballCardEffect.THIRD_DOWN:
         return THIRD_DOWN_POWER * AI_LATE_DOWN_SHARE
+    if effect is FootballCardEffect.STAYS_UP:
+        return STAYS_UP_POWER_PER_SNAP * expected_stays_up_count()
+    if effect is FootballCardEffect.FIRST_DOWNS:
+        return FIRST_DOWN_POWER * expected_first_down_count()
+    if effect is FootballCardEffect.PUNISHES_REPEATS:
+        # Yards on both players' worth of power (yards = power gap x 0.16).
+        return AI_REPEAT_SHARE * -REPEAT_YARDS / (2 * POWER_YARDAGE_MULTIPLIER)
+    if effect is FootballCardEffect.TIRES:
+        bars = tires_drive_bars()
+        return AI_TYPICAL_POWER * sum(
+            power_kept(normal, AI_TYPICAL_STAMINA) - power_kept(drained, AI_TYPICAL_STAMINA)
+            for normal, drained in bars
+        ) / len(bars)
     return 0.0

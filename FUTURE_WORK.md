@@ -178,9 +178,16 @@ tests, and a real-window check. Values are first guesses; step 23 tunes them.
     [docs/rules/plays.md](docs/rules/plays.md) and
     [docs/rules/defense.md](docs/rules/defense.md); no save change. Renamed to fit:
     Third-Down Play Fake, Third-Down Jump, Comeback Play Fake.
-22E. [ ] Medium card cycles: 30 new plays and defense calls (large; after
+22E. [x] Medium card cycles: 30 new plays and defense calls (large; after
     22D). Grows each time you run it; punishes repeats, stays up, stronger
-    when they convert, and tires the rival calls.
+    when they convert, and tires the rival calls. Done: Staple plays and
+    Scouted / Iron / Grudge / Grind calls, rules in
+    [docs/rules/plays.md](docs/rules/plays.md),
+    [docs/rules/defense.md](docs/rules/defense.md), and
+    [docs/rules/energy.md](docs/rules/energy.md); counts rebuilt from events, no
+    save change. Left over for step 23: the AI's first-guess shares
+    (`AI_FIRST_DOWN_SHARE`, `AI_REPEAT_SHARE`, `AI_GROWS_RUNS`), and Grind's
+    strength (about 1.6 yards a snap by the AI's model, far above the Rare calls).
 22F. [ ] Replace the 5 flattest coach upgrades (medium). Rank today's 18; the
     user picks 5 to swap for: when you're behind, protects tired players,
     4th-down coach, switches on with the deck, and rewards variety.

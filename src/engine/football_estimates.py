@@ -581,7 +581,8 @@ def calculate_match_play_estimate(
     situation = snap_situation(state, side, is_conversion=is_conversion)
     offense_effect = play_reading(play, situation) if card_effects else NO_READING
     defense_effect = (
-        None if rested_defense or not card_effects else scheme_reading(active_scheme, situation)
+        None if rested_defense or not card_effects
+        else scheme_reading(active_scheme, situation, play)
     )
     return calculate_play_estimate(
         offense,
@@ -611,6 +612,8 @@ def calculate_match_play_estimate(
             if side is FootballTeamSide.TEAM_A
             else state.team_a_coach_upgrades
         ),
+        # Yards from the cards' effects (plan step 22E: Grows +, Punishes repeats -).
+        yardage_bonus=offense_effect.yards + (defense_effect.yards if defense_effect is not None else 0.0),
         offense_card_power=offense_effect.power,
         defense_card_power=defense_effect.power if defense_effect is not None else 0.0,
         offense_volatility_scale=offense_effect.volatility_scale,

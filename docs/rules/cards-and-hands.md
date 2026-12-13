@@ -8,8 +8,8 @@ bars: [energy.md](energy.md). Challenge: [kicks.md](kicks.md).
 
 * Offensive plays and defensive schemes come from separate run-owned decks. The
   opening playbook holds the six basic actions per side.
-* Starting decks hold only Common base cards. The Uncommon and Rare cycle cards
-  (situational effects, [plays.md](plays.md#card-cycles-plan-step-22d) and
+* Starting decks hold only Common base cards. The Uncommon, Rare, and Very Rare cycle
+  cards (effects, [plays.md](plays.md#card-cycles-plan-step-22d) and
   [defense.md](defense.md#call-cycles-plan-step-22d)) come only from the shop.
 * The shop adds catalog cards or permanently removes a selected owned copy, keeping a
   four-card minimum per deck.

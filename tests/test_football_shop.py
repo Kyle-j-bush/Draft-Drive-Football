@@ -1085,24 +1085,25 @@ def test_play_scheme_rarity_rolls_are_independent_and_offer_pools_are_respected(
         FootballShopRarity.RARE: 20,
         FootballShopRarity.VERY_RARE: 10,
     }
-    # Plan step 22D: the old Common 58 is split into the Common plays and calls (34)
-    # and the new Uncommon (16) and Rare (8) cycle cards; bonus and energy cards
-    # keep 24 / 12 / 6 (tests/test_card_effects.py checks each group).
+    # Plan steps 22D-22E: the old Common 58 is split into the Common plays and calls
+    # (31) and the Uncommon (16), Rare (8), and Very Rare (3) cycle cards; bonus and
+    # energy cards keep 24 / 12 / 6 (tests/test_card_effects.py checks each group).
     assert dict(PLAY_SCHEME_RARITY_WEIGHTS) == {
-        FootballShopRarity.COMMON: 34,
+        FootballShopRarity.COMMON: 31,
         FootballShopRarity.UNCOMMON: 40,
         FootballShopRarity.RARE: 20,
-        FootballShopRarity.VERY_RARE: 6,
+        FootballShopRarity.VERY_RARE: 9,
     }
-    # One card per rarity, plus one Uncommon and one Rare cycle card (plan step 22D)
-    # so every group has a pool.
+    # One card per rarity, plus one Uncommon, Rare, and Very Rare cycle card (plan
+    # steps 22D-22E) so every group has a pool.
     cycle_cards = tuple(
         next(
             card
             for card in _play_scheme_catalog()
             if card.rarity is rarity and is_cycle_card(card)
         )
-        for rarity in (FootballShopRarity.UNCOMMON, FootballShopRarity.RARE)
+        for rarity in (FootballShopRarity.UNCOMMON, FootballShopRarity.RARE,
+                       FootballShopRarity.VERY_RARE)
     )
     all_rarities = tuple(
         _future_catalog_card(

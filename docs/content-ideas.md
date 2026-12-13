@@ -45,8 +45,9 @@ plays, the secret-defense rule for calls, stable card IDs, and tests.
   Hail Mary.
 
 ### Medium
-- [ ] **Grows each time you run it** (Rare). +1 yard for each earlier call of this play
-  this game; the count resets when it gains 0 or fewer yards.
+- [x] **Grows each time you run it** (Rare). +1 yard for each earlier call of this play
+  this game; the count resets when it gains 0 or fewer yards. Built in 22E: Staple
+  Toss, Staple Option, Staple Dive, Staple Screen, Staple Play Fake, Staple Shot.
 
 ## Defense calls (one for each of the six families stopped: 36 new cards)
 
@@ -58,14 +59,18 @@ plays, the secret-defense rule for calls, stable card IDs, and tests.
   Spy, Short-Yardage Front, Third-Down Jump, Third-Down Robber, Third-and-Long Shell.
 
 ### Medium
-- [ ] **Punishes repeats** (Uncommon). If the rival calls the same family twice in a row,
-  the second is -4 yards. Uses the habit tracking and never reveals the call.
-- [ ] **Gets better the longer it stays up** (Rare). +1 power for each snap the rival
-  doesn't score, up to a cap.
-- [ ] **Stronger when they convert** (Rare, like its twin "grows each time you run it").
-  +1 power to each of its players for each rival first down, up to a cap.
-- [ ] **Tires the rival** (Very Rare). Each snap it stays up, the rival's contributing
-  players lose an extra stamina bar (still never below 1 bar).
+- [x] **Punishes repeats** (Uncommon). If the rival calls the same family twice in a row,
+  the second is -4 yards. Uses the habit tracking and never reveals the call. Built in
+  22E as the Scouted calls (every repeat in a row is -4).
+- [x] **Gets better the longer it stays up** (Rare). +1 power for each snap the rival
+  doesn't score, up to a cap. Built in 22E as the Iron calls: +1 per rival snap since
+  their last first down this drive, up to +5.
+- [x] **Stronger when they convert** (Rare, like its twin "grows each time you run it").
+  +1 power to each of its players for each rival first down, up to a cap. Built in 22E
+  as the Grudge calls, with no cap.
+- [x] **Tires the rival** (Very Rare). Each snap it stays up, the rival's contributing
+  players lose an extra stamina bar (still never below 1 bar). Built in 22E as the
+  Grind calls, with an extra ½ bar.
 
 ## Player perks (replace the hardest-to-read perks; values and base stats to tune)
 

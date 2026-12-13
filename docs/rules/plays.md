@@ -49,8 +49,8 @@ tackle-for-loss chance, breakaway chance and gain range, and stop penalties are 
   resolution rules. Offensive variants differ only by name and
   flavor, base yardage, clock duration, and (cycle cards) one situational effect.
 * The 36 plays and 24 defense calls of the base set are Common and have no effect.
-  The cycle cards below are Uncommon or Rare ([shop.md](shop.md)). Bonus and energy
-  cards have their own rarities. Starting decks hold only base cards.
+  The cycle cards below are Uncommon, Rare, or Very Rare ([shop.md](shop.md)). Bonus
+  and energy cards have their own rarities. Starting decks hold only base cards.
 * Keep card IDs stable. Preserve each owned copy's `card_id` and `copy_id` through
   hand, AI, simulation, and event history.
 
@@ -90,6 +90,25 @@ difference. Defense-call cycles: [defense.md](defense.md#call-cycles-plan-step-2
   clock, score, field position, and the offense's snap number in the drive (from
   `perk_history`, so a Green Dog swap or Hard's change doesn't restart it). Nothing is
   saved.
+
+## Grows each time you run it (plan step 22E)
+
+Rare, tag GROWS ("GROWS +N" once N > 0), one per family: Staple Toss, Staple Option,
+Staple Dive (Inside Run), Staple Screen, Staple Play Fake, Staple Shot (Deep). Each uses
+its family's average Common yards and clock.
+
+* +1 yard (`GROWS_YARDS_PER_RUN`) for each earlier time this team ran this card (any
+  copy; the card id) this game, no cap. The yards join the additive yards, before the
+  coach family multiplier and the −5 / 25 clamp.
+* A run of it that gains 0 yards or less resets its count to 0: an incompletion, a
+  sack, a turnover, or a stopped play that lost ground. A stopped play that still
+  gains keeps counting, so the count never tells the human whether the rival's
+  secret call stopped them.
+* Tries add no count, reset nothing, and get no bonus. Snaps a Challenge overturned
+  don't count. The count is rebuilt from match events (`snap_situation`'s
+  `grow_counts`, from `perk_history`); nothing is saved.
+* It reads only what both teams know, so it is in the blind estimate (YDS LIVE, every
+  AI offensive choice) and resolution alike: estimate = resolution.
 
 ## Coach perks on plays
 

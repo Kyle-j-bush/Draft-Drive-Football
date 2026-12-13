@@ -7,6 +7,7 @@ from src.engine.football_ai_settings import (
     EASY_GUESS_FLOOR,
     HABIT_WEIGHTS,
     HARD_CHAIN_GUESS,
+    HARD_CALL_EFFECT_YARDS_WEIGHT,
     STANDARD_CALL_EFFECT_WEIGHT,
     FootballAIDifficulty,
     expected_call_effect_power,
@@ -16,6 +17,7 @@ from src.engine.football_enums import (
     DEFENSIVE_SCHEME_FAMILIES,
     DefensiveSchemeAction,
     FootballAwaitedAction,
+    FootballCardEffect,
     FootballCardFamily,
     FootballPlayerPerkKind,
     OffensivePlayAction,
@@ -26,7 +28,16 @@ from src.engine.football_habits import blend_guess, habit_shares, recent_familie
 from src.engine.football_match_flow import defense_reset_allowed
 from src.engine.football_perk_context import team_perks
 from src.engine.football_roster import FootballRoster
+from src.engine.football_rules import POWER_YARDAGE_MULTIPLIER
 from src.engine.football_setups import set_up_families
+
+# Plan step 22E call effects whose worth comes over the drive, not on one snap.
+DRIVE_LONG_CALL_EFFECTS = frozenset((
+    FootballCardEffect.PUNISHES_REPEATS,
+    FootballCardEffect.STAYS_UP,
+    FootballCardEffect.FIRST_DOWNS,
+    FootballCardEffect.TIRES,
+))
 
 
 class AIDefenseMixin:
@@ -128,9 +139,17 @@ class AIDefenseMixin:
         scale = sum(self._situation_score(state, item) for item in FootballCardFamily)
         offense = self._roster_for_side(state, self._opponent(self.team_side))
         defense = self._roster_for_side(state, self.team_side)
+        effect = DEFENSIVE_SCHEME_CATALOG[scheme.value].effect
+        drive_long = 0.0
+        if effect in DRIVE_LONG_CALL_EFFECTS:
+            # Plan step 22E: an effect that builds over the drive (or drains energy)
+            # is worth little on the snap scored below; add its expected yards.
+            drive_long = HARD_CALL_EFFECT_YARDS_WEIGHT * (
+                2 * POWER_YARDAGE_MULTIPLIER * expected_call_effect_power(effect)
+            )
         return self._hard_defensive_scheme_score(
             state, scheme, offense, defense, likely=scale * guess[family],
-        )
+        ) + drive_long
 
     def _choose_defensive_scheme(
         self,

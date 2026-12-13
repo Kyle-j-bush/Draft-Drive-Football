@@ -3,8 +3,9 @@ docs/card-energy-redesign-proposal.md §2).
 
 Every player on both teams has four bars of energy at the start of every drive,
 every half, and every overtime round. A snap costs the played card's two
-contributors one bar and the two defenders of the call in force half a bar (a
-quarter on the six basic calls); every other player on each side gets half a bar
+contributors one bar (1½ under a Tires call, plan step 22E) and the two
+defenders of the call in force half a bar (a quarter on the six basic calls);
+every other player on each side gets half a bar
 back. Nobody drops below the last bar. Each lost bar costs power by stamina:
 power kept = 1 - bars lost x 0.5 x (1 - effective stamina), never below 10%, so a
 50-stamina player keeps 75% / 50% / 25% at 3 / 2 / 1 bars.
@@ -29,6 +30,7 @@ from src.engine.football import FootballMatchState
 from src.engine.football_enums import (
     DefensiveSchemeAction,
     FootballBonusCardAction,
+    FootballCardEffect,
     FootballPosition,
     FootballTeamSide,
     OffensivePlayAction,
@@ -49,6 +51,9 @@ OFFENSE_BAR_COST = 1.0  # a snap a contributor plays
 DEFENSE_BAR_COST = 0.5  # the call's defenders, each rival snap
 BASIC_DEFENSE_BAR_COST = 0.25  # ...on the six basic calls of the opening playbook
 REST_BARS = 0.5  # a snap your side runs without you
+# A Tires call in force (plan step 22E): the offense's two contributors lose this
+# much more each snap (1½ bars), still never below the last bar.
+TIRES_EXTRA_BARS = 0.5
 BAR_POWER_STEP = 0.5  # each lost bar costs 0.5 x (1 - effective stamina) of power
 MIN_POWER_KEPT = 0.10
 TIRED_AT = 1.5  # 1½ bars or fewer: TIRED (orange)
@@ -157,8 +162,14 @@ def _apply(event, energy: dict, drive_offense, previous_period, overturned, owne
         scheme = result.defensive_scheme
         called = DEFENSIVE_SCHEME_CATALOG[scheme.value].contributors if scheme else ()
         defense_cost = BASIC_DEFENSE_BAR_COST if scheme in BASIC_DEFENSE_CALLS else DEFENSE_BAR_COST
+        offense_cost = OFFENSE_BAR_COST + (
+            TIRES_EXTRA_BARS
+            if scheme is not None
+            and DEFENSIVE_SCHEME_CATALOG[scheme.value].effect is FootballCardEffect.TIRES
+            else 0.0
+        )
         for side, positions, in_play, cost in (
-            (drive_offense, OFFENSIVE_POSITIONS, played, OFFENSE_BAR_COST),
+            (drive_offense, OFFENSIVE_POSITIONS, played, offense_cost),
             (defense, DEFENSIVE_POSITIONS, called, defense_cost),
         ):
             for position in positions:
@@ -297,13 +308,14 @@ def average_drive_power(effective_stamina: float, snaps: int = AVERAGE_DRIVE_SNA
     return sum(kept) / len(kept)
 
 
-def average_drive_bars(snap: int) -> float:
+def average_drive_bars(snap: int, cost: float = OFFENSE_BAR_COST) -> float:
     """Bars of the ``average_drive_power`` player (called on every other snap of a
-    drive that starts fresh, first snap included) just before ``snap``."""
+    drive that starts fresh, first snap included) just before ``snap``; ``cost``
+    is what each of their snaps costs (1½ under a Tires call)."""
     bars = FULL_BARS
     for index in range(snap):
         if index % 2 == 0:
-            bars = max(MIN_BARS, bars - OFFENSE_BAR_COST)
+            bars = max(MIN_BARS, bars - cost)
         else:
             bars = min(FULL_BARS, bars + REST_BARS)
     return bars

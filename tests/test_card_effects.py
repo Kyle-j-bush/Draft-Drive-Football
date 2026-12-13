@@ -57,8 +57,11 @@ from src.engine.football_shop_models import (
 from src.engine.football_simulator import FootballMatchSimulator
 
 A, B = FootballTeamSide.TEAM_A, FootballTeamSide.TEAM_B
-NEW_PLAYS = tuple(d for d in OFFENSIVE_PLAY_CATALOG.values() if d.effect is not None)
-NEW_CALLS = tuple(d for d in DEFENSIVE_SCHEME_CATALOG.values() if d.effect is not None)
+# Plan step 22D's six effects (22E's are in test_card_effects_medium.py).
+EASY_EFFECTS = frozenset((E.LATER_DOWNS, E.TWO_MINUTE, E.RED_ZONE, E.COMEBACK,
+                          E.STRONG_EARLY, E.THIRD_DOWN))
+NEW_PLAYS = tuple(d for d in OFFENSIVE_PLAY_CATALOG.values() if d.effect in EASY_EFFECTS)
+NEW_CALLS = tuple(d for d in DEFENSIVE_SCHEME_CATALOG.values() if d.effect in EASY_EFFECTS)
 
 # (family, later downs, two-minute, red zone, comeback) as the user named them.
 PLAY_NAMES = {
@@ -332,7 +335,7 @@ def test_the_rivals_new_call_never_changes_what_the_human_sees() -> None:
     """Team A's blind estimate (YDS LIVE) is the same whatever the rival's call is,
     a new call's effect never adds a perk activation (callout, Play Log, replay),
     and both effects are classed as revealing the call."""
-    assert SCHEME_KEYED_CARD_EFFECTS == frozenset(CALL_EFFECTS)
+    assert SCHEME_KEYED_CARD_EFFECTS >= frozenset(CALL_EFFECTS)  # 22E's calls too
     assert all(scheme_keyed_card_effect(effect) for effect in CALL_EFFECTS)
     assert not any(scheme_keyed_card_effect(effect) for effect in PLAY_EFFECTS)
     from src.ui.football_match_events import outcome, shown_activations
@@ -467,9 +470,12 @@ def _group_shares(week: int) -> Counter:
 
 def test_shop_odds_with_everything_unlocked_keep_bonus_and_energy_cards_as_today() -> None:
     counts = _group_shares(13)
+    # Plan step 22E took 3 from Common for its Very Rare calls; 22D and 22E cards
+    # share the Uncommon and Rare cycle groups.
     assert counts == {
-        (R.COMMON, "common"): 34, (R.UNCOMMON, "cycle"): 16, (R.UNCOMMON, "bonus"): 24,
-        (R.RARE, "cycle"): 8, (R.RARE, "bonus"): 12, (R.VERY_RARE, "bonus"): 6,
+        (R.COMMON, "common"): 31, (R.UNCOMMON, "cycle"): 16, (R.UNCOMMON, "bonus"): 24,
+        (R.RARE, "cycle"): 8, (R.RARE, "bonus"): 12, (R.VERY_RARE, "cycle"): 3,
+        (R.VERY_RARE, "bonus"): 6,
     }
     # Bonus and energy cards: today's 24 / 12 / 6 out of 100 (Remove One Card's 4
     # inside the Rare 12).
@@ -477,9 +483,9 @@ def test_shop_odds_with_everything_unlocked_keep_bonus_and_energy_cards_as_today
 
 
 @pytest.mark.parametrize(("week", "expected"), [
-    (1, {(R.COMMON, "common"): 34}),
-    (3, {(R.COMMON, "common"): 34, (R.UNCOMMON, "cycle"): 16, (R.UNCOMMON, "bonus"): 24}),
-    (5, {(R.COMMON, "common"): 34, (R.UNCOMMON, "cycle"): 16, (R.UNCOMMON, "bonus"): 24,
+    (1, {(R.COMMON, "common"): 31}),
+    (3, {(R.COMMON, "common"): 31, (R.UNCOMMON, "cycle"): 16, (R.UNCOMMON, "bonus"): 24}),
+    (5, {(R.COMMON, "common"): 31, (R.UNCOMMON, "cycle"): 16, (R.UNCOMMON, "bonus"): 24,
          (R.RARE, "cycle"): 8, (R.RARE, "bonus"): 12}),
 ])
 def test_locked_groups_drop_out_and_the_rest_keep_their_proportions(week, expected) -> None:

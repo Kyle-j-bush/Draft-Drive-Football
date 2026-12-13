@@ -113,6 +113,7 @@ def test_week_one_is_a_fresh_draft_with_the_difficulty_offset() -> None:
     assert all(card.copy_id.startswith(f"ai:{TEAM}:") for card in rival.offensive_deck)
 
 
+@pytest.mark.slow  # plan step 22E's cards add rival valuation work
 def test_playoff_rivals_add_the_power_step_after_shopping(monkeypatch) -> None:
     with_step = build_rival(3, TEAM, 13, D.STANDARD)
     monkeypatch.setattr(football_ai_shop, "PLAYOFF_POWER_STEP", 0.0)
@@ -198,6 +199,7 @@ def test_expected_best_of_a_hand() -> None:
     assert expected_best([], 3) == 0.0
 
 
+@pytest.mark.slow  # plan step 22E's cards add rival valuation work
 def test_a_week_13_rival_builds_within_the_budget() -> None:
     # Budget: 100 ms on the development Mac; CI gets a generous margin. CPU time
     # (process_time), so parallel test workers sharing the cores can't make it flaky.

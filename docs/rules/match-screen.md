@@ -33,11 +33,16 @@ Code: `src/ui/football_match_*.py`, `football_card_faces.py`. Spec for card face
   the biggest that keeps the longest (CORNERBACKS, LINEBACKERS) whole.
 * Small faces (piles, Read Keys, Green Dog) break names the same way as big ones.
 * A cycle card's tag (`football_card_tags.py`: 3RD & 4TH DOWN, LAST 2:00, RED ZONE,
-  WHEN BEHIND, 1ST 3 SNAPS) sits at the bottom of the name area in `CARD_TAG_SIZE`, on
-  hand, shop, and Playbook faces. In a match it is gold (`CARD_TAG_ON`) when the effect
-  applies on the current snap ("WHEN BEHIND +7" while trailing by 7) and dim
-  (`CARD_TAG_OFF`) otherwise; a play's tag reads the human's own snap or try, a call's
-  the rival's. Outside a match it is white. The tooltip and inspect panel add the
+  WHEN BEHIND, 1ST 3 SNAPS; 22E: GROWS, REPEATS, STAYS UP, 1ST DOWNS, TIRES) sits at
+  the bottom of the name area in `CARD_TAG_SIZE`, on hand, shop, and Playbook faces. In
+  a match it is gold (`CARD_TAG_ON`) when the effect applies on the current snap ("WHEN
+  BEHIND +7" while trailing by 7) and dim (`CARD_TAG_OFF`) otherwise; a play's tag
+  reads the human's own snap or try, a call's the rival's. Counts show once above 0:
+  "GROWS +2" (shown whoever has the ball, since your own runs are public; gold on your
+  snaps, dim on a try), "STAYS UP +3", "1ST DOWNS +1". REPEATS is gold once the rival
+  has a previous snap this drive. TIRES is gold only on the call in force (the active
+  slot and the field tag) during the rival's snaps, never a hand copy or a try.
+  Outside a match it is white. The tooltip and inspect panel add the
   effect's one-sentence rule. The field's YOUR DEFENSE tag shows your own call's tag
   under it, in the same colors. A rival call's tag or effect is never shown.
 * Card names are always plain text: a stat word inside one (Power Toss, Power Run) never

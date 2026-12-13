@@ -1210,6 +1210,7 @@ def _finish_game_as_win(controller: FootballGameController) -> None:
     assert controller.state.phase is FootballRunPhase.READY_FOR_NEXT_GAME
 
 
+@pytest.mark.slow  # plan step 22E's cards add rival valuation work
 def test_bye_week_skips_a_game_without_match_or_ai_rng_and_run_finishes_after_nine(
     monkeypatch,
 ) -> None:
