@@ -203,7 +203,7 @@ def test_remove_one_card_is_still_once_per_visit() -> None:
 
 @pytest.mark.slow
 def test_coach_upgrades_are_uncommon_only_at_week_four_and_bye_week_from_week_seven() -> None:
-    assert sum(card.rarity is R.UNCOMMON for card in COACH_UPGRADE_CATALOG) == 7
+    assert sum(card.rarity is R.UNCOMMON for card in COACH_UPGRADE_CATALOG) == 9  # plan step 22F
     rarities: dict[int, set[R]] = {4: set(), 5: set(), 6: set(), 7: set()}
     bye = {week: False for week in range(4, 14)}
     for week in range(4, 14):

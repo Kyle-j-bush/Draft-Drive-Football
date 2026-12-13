@@ -70,8 +70,10 @@ Folders: `src/engine/` (game rules, no pygame), `src/ui/` (pygame screens),
 - **Depth Chart and Playbook:** [football_review_view.py](src/ui/football_review_view.py), [football_depth_chart.py](src/ui/football_depth_chart.py),
   [football_shop_review.py](src/ui/football_shop_review.py) (filters, flips, scrolling), [football_player_upgrade_details.py](src/ui/football_player_upgrade_details.py).
   Tests: [test_football_playbook_view.py](tests/test_football_playbook_view.py), [test_football_shop_screens.py](tests/test_football_shop_screens.py).
-- **Coach upgrades:** math in [football_rules.py](src/engine/football_rules.py), catalog in [football_shop_catalog.py](src/engine/football_shop_catalog.py),
-  wording in [football_coach_upgrade_details.py](src/ui/football_coach_upgrade_details.py). Tests: [test_football_coach_upgrades.py](tests/test_football_coach_upgrades.py).
+- **Coach upgrades:** math in [football_rules.py](src/engine/football_rules.py), 22F's situational ones (halftime, 4th down, variety, identity) in
+  [football_coach_effects.py](src/engine/football_coach_effects.py), catalog in [football_shop_catalog.py](src/engine/football_shop_catalog.py),
+  wording in [football_coach_upgrade_details.py](src/ui/football_coach_upgrade_details.py). Tests: [test_football_coach_upgrades.py](tests/test_football_coach_upgrades.py),
+  [test_coach_upgrades_22f.py](tests/test_coach_upgrades_22f.py).
 - **Transfers:** [football_player_catalog.py](src/engine/football_player_catalog.py) (`TRANSFER_PLAYER_TYPES`,
   `TRANSFER_BASE_STATS`), [football_shop_catalog.py](src/engine/football_shop_catalog.py) (`TRANSFER_CATALOG`), `_sign_transfer`,
   [football_transfer_view.py](src/ui/football_transfer_view.py), `player_art.transfer_gear`. Tests: [test_transfers.py](tests/test_transfers.py).

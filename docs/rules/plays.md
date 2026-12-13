@@ -110,6 +110,22 @@ its family's average Common yards and clock.
 * It reads only what both teams know, so it is in the blind estimate (YDS LIVE, every
   AI offensive choice) and resolution alike: estimate = resolution.
 
+## Coach upgrade yards (plan step 22F)
+
+`coach_play_yards` in `football_coach_effects.py`, added to the play's additive yards
+(before the coach family multiplier and the −5 / 25 clamp) in
+`calculate_match_play_estimate`, so resolution, YDS LIVE, and every AI see it.
+
+* Go-For-It Coach: +2 yards on a 4th-down play (never a try).
+* Multiple Looks: +1 yard per different family the offense ran earlier this drive
+  (`perk_history().drive_snaps`: no tries, no Challenge-overturned snaps; halftime ends
+  a drive), up to +5. A try gets the drive's bonus.
+* Identity Offense: +2 yards on runs with 6+ owned run plays, on passes with 6+ owned
+  pass plays (tries too). Identity Defense: −2 yards on rival runs with 6+ owned calls
+  that stop a run family, on rival passes with 6+ that stop a pass family.
+* Halftime Adjustments' +5 power for a team that trailed at the half rides with the
+  cards' flat power (before energy), for both its offense and its defense.
+
 ## Coach perks on plays
 
 * Ground and Pound triggers on the first run (any run family) per offensive drive.

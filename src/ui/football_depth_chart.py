@@ -784,7 +784,7 @@ def _team_rows(cards: list, width: int, size: int) -> list[tuple[pygame.font.Fon
                 rows.append((body, line, MATCH_MUTED, 3 if line_index == 0 else 0))
     if not cards:
         rows.append((plain_font(TEXT_16), "NO TEAM UPGRADES YET", MATCH_TEXT, 0))
-        for line in wrap_text_lines("Special-teams, future-shop AP, and Bye Week coach upgrades appear here.",
+        for line in wrap_text_lines("Special-teams, future-shop AP, Bye Week, and Halftime Adjustments coach upgrades appear here.",
                                     body, width):
             rows.append((body, line, MATCH_MUTED, 4))
     return rows

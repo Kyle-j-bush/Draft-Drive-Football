@@ -797,7 +797,7 @@ def test_unknown_ids_and_bad_shapes_raise_unsupported_save(path, value, fragment
 def test_canonical_checksum_ignores_formatting() -> None:
     payload = {"b": [1, 2], "a": {"z": 1.5, "y": "é"}}
     assert canonical_json(payload) == '{"a":{"y":"é","z":1.5},"b":[1,2]}'.encode()
-    assert migrations.CURRENT_SCHEMA_VERSION == 12
+    assert migrations.CURRENT_SCHEMA_VERSION == 13
 
 
 def test_persistence_package_does_not_import_pygame() -> None:
@@ -1026,3 +1026,57 @@ def test_version_11_match_events_drop_the_removed_perk_kinds() -> None:
         if not more:
             break
     assert restored.to_save_data() == controller.to_save_data()
+
+
+@pytest.mark.parametrize("name", ("pre_22f_shop", "pre_22f_match"))
+def test_version_12_saves_drop_the_two_removed_coach_upgrades(name: str, tmp_path: Path) -> None:
+    """Real version 12 payloads (plan step 22F's fixtures, written by the build before
+    it) own and offer Huddle Up and Option Fit Clinic; the match one has both teams
+    carrying them in the live match and the Challenge snapshot. The 12 -> 13 step
+    drops them quietly (an offer slot holding one is empty for the visit), and the
+    run loads, round-trips, and plays on. Without the step they are unknown IDs."""
+    import gzip
+
+    removed = ("huddle_up", "pattern_match")
+    path = Path(__file__).parent / "fixtures" / f"{name}_payload.json.gz"
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        old = json.load(handle)
+    text = json.dumps(old)
+    assert all(upgrade_id in text for upgrade_id in removed)
+    assert old["shop"]["offers"]["coach_upgrades"][:2] == list(removed)
+    with pytest.raises(UnsupportedSave):
+        FootballGameController.from_save_data(copy.deepcopy(old))
+
+    data = migrate_payload({"run": copy.deepcopy(old)}, 12)["run"]
+    assert all(upgrade_id not in json.dumps(data) for upgrade_id in removed)
+    assert data["shop"]["offers"]["coach_upgrades"][:2] == [None, None]
+    # Nothing else changed.
+    for key in ("owned_coach_upgrades",):
+        assert data["shop"][key] == [i for i in old["shop"][key] if i not in removed]
+    assert {k: v for k, v in data.items() if k not in ("shop", "simulator")} == {
+        k: v for k, v in old.items() if k not in ("shop", "simulator")
+    }
+    if name.endswith("match"):
+        for key in ("state", "challenge_snapshot"):
+            for side in ("team_a_coach_upgrades", "team_b_coach_upgrades"):
+                before = old["simulator"][key][side]
+                assert any(i in before for i in removed)
+                assert data["simulator"][key][side] == [i for i in before if i not in removed]
+
+    # Through the real store, as the desktop loads it.
+    _write_envelope(tmp_path / RUN_FILE_NAME, {"run": old}, 12)
+    result = _store(tmp_path).load()
+    assert result.status is LoadStatus.OK
+    controller = result.controller
+    assert controller.to_save_data() == data
+    expected = FootballRunPhase.MATCH if name.endswith("match") else FootballRunPhase.PRE_MATCH_SHOP
+    assert controller.state.phase is expected
+    slots = controller.state.shop.section(FootballShopSection.COACH_UPGRADES).slots
+    assert slots[0].card is None and slots[1].card is None
+    before = controller.to_save_data()
+    rng = random.Random(4)
+    for _ in range(80):
+        if not step(controller, rng):
+            break
+    assert controller.to_save_data() != before  # it played on
+    _round_trip(controller)

@@ -83,6 +83,9 @@ MAX_COACH_YARDAGE_DELTA = 0.50
 MAX_COACH_RISK_REDUCTION = 0.75
 MIN_COACH_CLOCK_MULTIPLIER = 0.75
 MAX_COACH_CLOCK_MULTIPLIER = 1.25
+# Plan step 22F's situational coach upgrades (``football_coach_effects``).
+MAX_FAMILY_VARIETY_YARDS = 5.0  # Multiple Looks' cap
+IDENTITY_MIN_COPIES = 6  # Identity Offense / Defense: owned copies of a kind to switch on
 MATCHED_SCHEME_DEFENSE_MULTIPLIER = 1.12
 MATCHED_SCHEME_OFFENSE_MULTIPLIER = 0.96
 
@@ -264,6 +267,17 @@ def coach_stamina_bonus(
     kind = (FootballCoachUpgradeKind.OFFENSE_STAMINA_BOOST if offense
             else FootballCoachUpgradeKind.DEFENSE_STAMINA_BOOST)
     return min(MAX_COACH_STAMINA_BONUS, coach_upgrade_magnitude(upgrades, kind))
+
+
+def coach_power_floor(
+    upgrades: tuple[FootballCoachUpgradeEffect, ...], *, offense: bool
+) -> float | None:
+    """The least share of power a side's tired player keeps (Next Man Up / Deep
+    Rotation), or None without one; ``football_fatigue.power_kept`` applies it."""
+    kind = (FootballCoachUpgradeKind.OFFENSE_POWER_FLOOR if offense
+            else FootballCoachUpgradeKind.DEFENSE_POWER_FLOOR)
+    floors = [upgrade.magnitude for upgrade in upgrades if upgrade.kind is kind]
+    return max(floors) if floors else None
 
 
 def effective_player_stamina(player: FootballPlayer, stamina_bonus: float) -> float:

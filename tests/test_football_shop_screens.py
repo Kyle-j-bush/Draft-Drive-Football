@@ -423,6 +423,8 @@ def test_coach_cards_show_portrait_name_and_short_line_only(tmp_path: Path, monk
                         lambda surface, rect, coach_id, primary: portraits.append(coach_id)
                         or original(surface, rect, coach_id, primary))
     ids = list(COACHES)
+    if len(ids) % 2:
+        ids.append(ids[0])  # every upgrade is drawn (23 since plan step 22F)
     C = FootballShopSection.COACH_UPGRADES
     for first, second in zip(ids[::2], ids[1::2]):
         _set_slots(desktop, [], [_slot(C, 1, COACHES[first]), _slot(C, 2, COACHES[second])], [])
@@ -434,7 +436,10 @@ def test_coach_cards_show_portrait_name_and_short_line_only(tmp_path: Path, monk
             card = COACHES[card_id]
             assert card.name.upper().split()[0] in joined
             short = COACH_UPGRADE_SHORT_LINES[card_id]
-            assert short.split()[0] in joined
+            # The whole name and short line, never cut short or ellipsized.
+            assert "".join(short.split()) in "".join(joined.split()), card_id
+            assert "".join(card.name.upper().split()) in "".join(joined.split()), card_id
+            assert "…" not in joined and "..." not in joined
             assert card.description[:40] not in joined
         assert "DETAILS" not in {b.label for b in desktop.run_screen.buttons}
         assert portraits  # every coach upgrade shows staff art, team-wide ones show both coaches
@@ -869,8 +874,10 @@ def _worst_case(desktop):
           if c.upgrade.position is FootballPosition.QB and c.rarity is FootballShopRarity.COMMON]
     permanent = tuple(u for u in qb if u.duration is FootballUpgradeDuration.PERMANENT)
     temporary = tuple(u for u in qb if u.duration is FootballUpgradeDuration.TEMPORARY)
+    # Every OFFENSE-area coach upgrade (10 since plan step 22F).
     coaches = tuple(COACHES[i] for i in ("two_minute_drill", "rhythm_install", "fourth_quarter_conditioning",
-                                         "tempo_install", "huddle_up", "vertical_threat", "ball_security_clinic"))
+                                         "tempo_install", "go_for_it_coach", "next_man_up", "vertical_threat",
+                                         "ball_security_clinic", "multiple_looks", "identity_offense"))
     assert len(permanent) == len(temporary) == 3
     return replace(state, shop=replace(state.shop, run_purchased_upgrades=permanent + temporary,
                                        pending_player_upgrades=temporary, owned_coach_upgrades=coaches))
@@ -905,7 +912,8 @@ def test_worst_case_backs_show_every_upgrade_and_full_perk(tmp_path: Path) -> No
     coach_rows = depth_module.coach_back_rows("OFFENSE", coach, state.shop)
     assert [r[1] for r in coach_rows if r[0] == "name"] == [
         "TWO-MINUTE DRILL", "RHYTHM INSTALL", "FOURTH-QUARTER CONDITIONING", "TEMPO INSTALL",
-        "HUDDLE UP", "VERTICAL THREAT", "BALL-SECURITY CLINIC"]
+        "GO-FOR-IT COACH", "NEXT MAN UP", "VERTICAL THREAT", "BALL-SECURITY CLINIC", "MULTIPLE LOOKS",
+        "IDENTITY OFFENSE"]
     _assert_back_complete(desktop, interaction, ("coach", "OFFENSE"), coach_rows)
 
 

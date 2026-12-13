@@ -100,16 +100,22 @@ plays, the secret-defense rule for calls, stable card IDs, and tests.
 ## Coach upgrades (replace flat or hard-to-read ones; values and rarity to tune)
 
 ### Easy
-- [ ] **For when you're behind.** If you trail at halftime, your team gets +5 power in
-  the 2nd half.
-- [ ] **Protects tired players.** Players down to 1 stamina bar still play at full power.
-- [ ] **4th-down coach.** Going for it on 4th down gives +2 yards and costs no stamina.
-- [ ] **Switches on with the deck.** With 4+ run plays in the playbook, runs get +2
-  yards; with 4+ passes, passes do.
+- [x] **For when you're behind.** If you trail at halftime, your team gets +5 power in
+  the 2nd half. Built in 22F: Halftime Adjustments (Uncommon; overtime too).
+- [x] **Protects tired players.** Built in 22F as a 75% power floor, in two twins:
+  Next Man Up (offense) and Deep Rotation (defense), both Rare.
+- [x] **4th-down coach.** Going for it on 4th down gives +2 yards and costs no stamina.
+  Built in 22F: Go-For-It Coach (Uncommon).
+- [x] **Switches on with the deck.** Built in 22F at 6+ copies, in two twins: Identity
+  Offense (6+ runs or passes, +2 yards) and Identity Defense (6+ calls stopping runs or
+  passes, -2 rival yards), both Rare.
 
 ### Medium
-- [ ] **Rewards variety.** Each new family called in a drive adds +1 yard to the next
-  play, up to +5.
+- [x] **Rewards variety.** Built in 22F: Multiple Looks (Rare), +1 yard per family run
+  this drive, up to +5.
+
+22F removed 2 of the 18 (the user's picks, 2026-12-13): Huddle Up and Option Fit Clinic,
+so with the two extra twins there are 23.
 
 ## Shop: card upgrades (last until the run ends)
 
@@ -166,7 +172,7 @@ for calls, tests, and a real-window check. Values are first guesses; step 23 tun
 | 22C | Player perks: rank today's perks by how hard they are to read; replace the user's picks with the 7 in-game perks (strong when fresh, closer, wakes up late, boosts whoever plays next to them, grows with every first down, inspires the unit, helps from the sideline), with base stats to match | Large | 22B; user picks which perks go |
 | 22D | Easy card cycles: later downs, two-minute, red-zone, comeback plays; strong early in the drive and 3rd-down calls (36 cards) | Large, repetitive | - |
 | 22E | Medium card cycles: grows each time you run it; punishes repeats, stays up, stronger when they convert, tires the rival (30 cards) | Large | 22D's card plumbing |
-| 22F | Coach upgrades: rank today's 18; replace the user's 5 picks with when you're behind, protects tired players, 4th-down coach, switches on with the deck, rewards variety | Medium | user picks which 5 go |
+| 22F | Done 2026-12-13. Coach upgrades: removed Huddle Up and Option Fit Clinic; added Halftime Adjustments, Go-For-It Coach, Next Man Up, Deep Rotation, Multiple Looks, Identity Offense, Identity Defense (23 in all) | Medium | — |
 | 22G | Run-long items: better with every touchdown and grows each week played perks; the power and no-tire card upgrades in Plays & Schemes. Saved, so a schema bump and migration | Large | 22C, 22D |
 
 The formal steps (what each must deliver) are in FUTURE_WORK.md. 22A is a small

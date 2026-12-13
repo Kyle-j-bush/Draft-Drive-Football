@@ -134,15 +134,22 @@ def test_catalog_is_typed_unique_and_includes_required_rarity_and_costs() -> Non
         "facilities_fund": (FootballShopRarity.RARE, 5),
         "bye_week": (FootballShopRarity.VERY_RARE, 6),
         "tempo_install": (FootballShopRarity.RARE, 3),
-        "huddle_up": (FootballShopRarity.RARE, 3),
         "vertical_threat": (FootballShopRarity.RARE, 3),
-        "pattern_match": (FootballShopRarity.RARE, 3),
         "ball_security_clinic": (FootballShopRarity.RARE, 3),
         "field_goal_lab": (FootballShopRarity.RARE, 4),
         "clean_pocket_protection": (FootballShopRarity.UNCOMMON, 3),
         "punt_return_lane": (FootballShopRarity.UNCOMMON, 2),
         "kickoff_return_lane": (FootballShopRarity.UNCOMMON, 2),
+        # Plan step 22F.
+        "halftime_adjustments": (FootballShopRarity.UNCOMMON, 3),
+        "go_for_it_coach": (FootballShopRarity.UNCOMMON, 3),
+        "next_man_up": (FootballShopRarity.RARE, 3),
+        "deep_rotation": (FootballShopRarity.RARE, 3),
+        "multiple_looks": (FootballShopRarity.RARE, 3),
+        "identity_offense": (FootballShopRarity.RARE, 3),
+        "identity_defense": (FootballShopRarity.RARE, 3),
     }
+    assert len(expected) == 23
     assert {card.card_id for card in COACH_UPGRADE_CATALOG} == set(expected)
     assert len({card.name for card in COACH_UPGRADE_CATALOG}) == len(expected)
     assert all(
@@ -516,95 +523,6 @@ def test_family_yardage_effects_modify_calculation_after_additive_bonuses() -> N
     )
     assert capped_positive.yards_on_success == 25.0
 
-    medium = _effect(
-        "medium_defense",
-        FootballCoachUpgradeKind.DEFENSIVE_FAMILY_YARDAGE_REDUCTION,
-        0.10,
-        FootballCardFamily.OPTION,
-    )
-    unmodified = calculate_play_estimate(
-        offense,
-        defense,
-        OffensivePlayAction.READ_OPTION,
-        DefensiveSchemeAction.MEDIUM_PASS,
-    )
-    reduced = calculate_play_estimate(
-        offense,
-        defense,
-        OffensivePlayAction.READ_OPTION,
-        DefensiveSchemeAction.MEDIUM_PASS,
-        defense_coach_upgrades=(medium,),
-    )
-    assert reduced.yards_on_success == pytest.approx(
-        unmodified.yards_on_success * 0.90
-    )
-    unaffected = calculate_play_estimate(
-        offense,
-        defense,
-        OffensivePlayAction.DEEP_PASS,
-        DefensiveSchemeAction.DEEP_PASS,
-        defense_coach_upgrades=(medium,),
-    )
-    deep_baseline = calculate_play_estimate(
-        offense,
-        defense,
-        OffensivePlayAction.DEEP_PASS,
-        DefensiveSchemeAction.DEEP_PASS,
-    )
-    assert unaffected.yards_on_success == deep_baseline.yards_on_success
-
-    negative_medium_baseline = calculate_play_estimate(
-        offense,
-        defense,
-        OffensivePlayAction.READ_OPTION,
-        DefensiveSchemeAction.MEDIUM_PASS,
-        yardage_bonus=-unmodified.yards_on_success - 1.0,
-    )
-    negative_medium_reduced = calculate_play_estimate(
-        offense,
-        defense,
-        OffensivePlayAction.READ_OPTION,
-        DefensiveSchemeAction.MEDIUM_PASS,
-        yardage_bonus=-unmodified.yards_on_success - 1.0,
-        defense_coach_upgrades=(medium,),
-    )
-    assert negative_medium_baseline.yards_on_success == pytest.approx(-1.0)
-    assert negative_medium_reduced.yards_on_success == pytest.approx(-1.1)
-    assert negative_medium_reduced.expected_yards < negative_medium_baseline.expected_yards
-    large_defense = _effect(
-        "large_medium_defense",
-        FootballCoachUpgradeKind.DEFENSIVE_FAMILY_YARDAGE_REDUCTION,
-        0.90,
-        FootballCardFamily.OPTION,
-    )
-    capped_negative = calculate_play_estimate(
-        offense,
-        defense,
-        OffensivePlayAction.READ_OPTION,
-        DefensiveSchemeAction.MEDIUM_PASS,
-        yardage_bonus=-4.0 - unmodified.yards_on_success,
-        defense_coach_upgrades=(large_defense,),
-    )
-    assert capped_negative.yards_on_success == -5.0
-
-    opposed = calculate_play_estimate(
-        offense,
-        defense,
-        OffensivePlayAction.READ_OPTION,
-        DefensiveSchemeAction.MEDIUM_PASS,
-        yardage_bonus=-unmodified.yards_on_success - 1.0,
-        offense_coach_upgrades=(
-            _effect(
-                "medium_offense",
-                FootballCoachUpgradeKind.OFFENSIVE_FAMILY_YARDAGE_DELTA,
-                0.10,
-                FootballCardFamily.OPTION,
-            ),
-        ),
-        defense_coach_upgrades=(medium,),
-    )
-    assert opposed.yards_on_success == pytest.approx(-1.0)
-
 
 def test_interception_reduction_is_relative_and_human_side_specific() -> None:
     interception = _effect(
@@ -773,8 +691,7 @@ def test_play_clock_modifiers_round_and_preserve_incomplete_turnover_and_convers
     (
         (),
         ("tempo_install",),
-        ("huddle_up",),
-        ("tempo_install", "huddle_up"),
+        ("tempo_install", "two_minute_drill"),
     ),
 )
 def test_normal_play_clock_matches_live_upgrade_calculation(

@@ -20,6 +20,7 @@ from src.engine.football_card_effects import (
     scheme_reading,
     snap_situation,
 )
+from src.engine.football_coach_effects import coach_play_yards, halftime_power
 from src.engine.football_coaches import FootballCoachPerkKind, coaches_for_assignment
 from src.engine.football_decks import DEFENSIVE_SCHEME_CATALOG, OFFENSIVE_PLAY_CATALOG
 from src.engine.football_enums import (
@@ -415,7 +416,6 @@ def calculate_play_estimate(
         * VOLATILITY_SPREAD_MULTIPLIER,
     ) + FAMILY_PROFILES[OFFENSIVE_PLAY_CATALOG[play.value].family].spread
     offensive_family = OFFENSIVE_PLAY_CATALOG[play.value].family
-    defensive_family = DEFENSIVE_SCHEME_FAMILIES[scheme]
     # Setups and repeats from this drive's previous snap (§5); never on a 2-pt try.
     setup = NO_SETUP if is_conversion else setup_effect(drive_events, play)
     family_yardage_delta = coach_upgrade_magnitude(
@@ -423,12 +423,6 @@ def calculate_play_estimate(
         FootballCoachUpgradeKind.OFFENSIVE_FAMILY_YARDAGE_DELTA,
         family=offensive_family,
     )
-    if defensive_family is offensive_family:
-        family_yardage_delta -= coach_upgrade_magnitude(
-            defense_coach_upgrades,
-            FootballCoachUpgradeKind.DEFENSIVE_FAMILY_YARDAGE_REDUCTION,
-            family=offensive_family,
-        )
     yards = (
         _BASE_YARDAGE[play]
         - PLAY_DEFENSE_BASELINE_YARDAGE_REDUCTION
@@ -584,6 +578,9 @@ def calculate_match_play_estimate(
         None if rested_defense or not card_effects
         else scheme_reading(active_scheme, situation, play)
     )
+    # Plan step 22F's coach upgrades read only public facts (score, down, this
+    # drive, owned decks), never the call, so the blind estimate has them too.
+    coach_yards = coach_play_yards(state, play, side, is_conversion=is_conversion)
     return calculate_play_estimate(
         offense,
         defense,
@@ -613,9 +610,16 @@ def calculate_match_play_estimate(
             else state.team_a_coach_upgrades
         ),
         # Yards from the cards' effects (plan step 22E: Grows +, Punishes repeats -).
-        yardage_bonus=offense_effect.yards + (defense_effect.yards if defense_effect is not None else 0.0),
-        offense_card_power=offense_effect.power,
-        defense_card_power=defense_effect.power if defense_effect is not None else 0.0,
+        yardage_bonus=(
+            offense_effect.yards + (defense_effect.yards if defense_effect is not None else 0.0)
+            + coach_yards
+        ),
+        # Halftime Adjustments' flat power rides with the cards' (before energy).
+        offense_card_power=offense_effect.power + halftime_power(state, side),
+        defense_card_power=(
+            (defense_effect.power if defense_effect is not None else 0.0)
+            + halftime_power(state, defending)
+        ),
         offense_volatility_scale=offense_effect.volatility_scale,
     )
 

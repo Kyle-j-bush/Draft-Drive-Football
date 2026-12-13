@@ -188,9 +188,17 @@ tests, and a real-window check. Values are first guesses; step 23 tunes them.
     save change. Left over for step 23: the AI's first-guess shares
     (`AI_FIRST_DOWN_SHARE`, `AI_REPEAT_SHARE`, `AI_GROWS_RUNS`), and Grind's
     strength (about 1.6 yards a snap by the AI's model, far above the Rare calls).
-22F. [ ] Replace the 5 flattest coach upgrades (medium). Rank today's 18; the
-    user picks 5 to swap for: when you're behind, protects tired players,
-    4th-down coach, switches on with the deck, and rewards variety.
+22F. [x] Coach upgrades (medium). Done: Huddle Up and Option Fit Clinic
+    removed; seven added (Halftime Adjustments, Go-For-It Coach, Next Man Up,
+    Deep Rotation, Multiple Looks, Identity Offense, Identity Defense), 23 in
+    all (9 Uncommon, 13 Rare, 1 Very Rare). Rules in
+    [docs/rules/shop.md](docs/rules/shop.md),
+    [docs/rules/energy.md](docs/rules/energy.md), and
+    [docs/rules/plays.md](docs/rules/plays.md); save format 13 drops the two
+    removed upgrades. Left over for step 23: the values (+5 power, +2 yards,
+    75%, +1 up to +5, 6 copies) and the rivals' first-guess worths
+    (`HALFTIME_TRAIL_CHANCE`, `FOURTH_DOWN_PLAYS_PER_GAME`, `FLOOR_DRIVE_SNAPS`,
+    `RIVAL_RUN_SHARE`).
 22G. [ ] Run-long perks and card upgrades (large; last, after 22C and 22D).
     The better-with-every-touchdown and grows-each-week perks, plus the
     power and no-tire card upgrades sold in Plays & Schemes. Saved, so a

@@ -23,7 +23,7 @@ from typing import Any
 
 from src.engine.save_data import UnsupportedSave
 
-CURRENT_SCHEMA_VERSION = 12
+CURRENT_SCHEMA_VERSION = 13
 
 Migration = Callable[[dict[str, Any]], dict[str, Any]]
 
@@ -567,11 +567,62 @@ def _migrate_11_to_12(payload: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
+# The two coach upgrades plan step 22F removed; literal so this step never changes.
+_V13_REMOVED_COACH_UPGRADES = frozenset(("huddle_up", "pattern_match"))
+
+
+def _v13_drop_ids(container: Any, key: str) -> None:
+    values = container.get(key) if isinstance(container, dict) else None
+    if isinstance(values, list):
+        container[key] = [value for value in values if value not in _V13_REMOVED_COACH_UPGRADES]
+
+
+def _migrate_12_to_13(payload: dict[str, Any]) -> dict[str, Any]:
+    """Two coach upgrades removed (version 13, plan step 22F).
+
+    Huddle Up (``huddle_up``) and Option Fit Clinic (``pattern_match``) are gone
+    quietly wherever a run saves coach-upgrade IDs: the shop's owned upgrades and
+    purchases, a current offer slot (which becomes empty for the visit), and both
+    teams' upgrades in the live match and the Challenge snapshot (the rival's come
+    from its builder, so this covers rival data too; rivals are otherwise rebuilt
+    from seeds). Nothing else is saved for the new upgrades.
+    """
+    run = payload.get("run")
+    if not isinstance(run, dict):
+        return payload
+    shop = run.get("shop")
+    if isinstance(shop, dict):
+        _v13_drop_ids(shop, "owned_coach_upgrades")
+        purchased = shop.get("purchased")
+        if isinstance(purchased, list):
+            shop["purchased"] = [
+                entry for entry in purchased
+                if not (isinstance(entry, list) and len(entry) == 2
+                        and entry[0] == "coach_upgrades"
+                        and entry[1] in _V13_REMOVED_COACH_UPGRADES)
+            ]
+        offers = shop.get("offers")
+        slots = offers.get("coach_upgrades") if isinstance(offers, dict) else None
+        if isinstance(slots, list):
+            offers["coach_upgrades"] = [
+                None if card_id in _V13_REMOVED_COACH_UPGRADES else card_id for card_id in slots
+            ]
+    simulator = run.get("simulator")
+    if isinstance(simulator, dict):
+        for key in ("state", "challenge_snapshot"):
+            match = simulator.get(key)
+            if isinstance(match, dict):
+                _v13_drop_ids(match, "team_a_coach_upgrades")
+                _v13_drop_ids(match, "team_b_coach_upgrades")
+    return payload
+
+
 # schema_version N -> function returning the payload at N + 1.
 MIGRATIONS: MutableMapping[int, Migration] = {
     1: _migrate_1_to_2, 2: _migrate_2_to_3, 3: _migrate_3_to_4, 4: _migrate_4_to_5,
     5: _migrate_5_to_6, 6: _migrate_6_to_7, 7: _migrate_7_to_8,
     8: _migrate_8_to_9, 9: _migrate_9_to_10, 10: _migrate_10_to_11, 11: _migrate_11_to_12,
+    12: _migrate_12_to_13,
 }
 
 

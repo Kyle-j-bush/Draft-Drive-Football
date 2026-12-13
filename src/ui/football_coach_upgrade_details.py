@@ -39,14 +39,19 @@ COACH_UPGRADE_SHORT_LINES = {
     "facilities_fund": "+1 AP in every later shop",
     "bye_week": "Skip this week's game after you shop - no win or loss",
     "tempo_install": "Offensive plays use 10% less clock",
-    "huddle_up": "Offensive plays use 10% more clock",
     "vertical_threat": "Deep Pass yardage +10%",
-    "pattern_match": "-10% Option yards allowed when stopped",
     "ball_security_clinic": "-20% interception chance",
     "field_goal_lab": "+5% field goal accuracy",
     "clean_pocket_protection": "-25% punt & FG block chance",
     "punt_return_lane": "+2 yards on punt returns",
     "kickoff_return_lane": "+2 yards on kickoff returns",
+    "halftime_adjustments": "Trail at the half: all players +5 Power after",
+    "go_for_it_coach": "4th-down plays: +2 yards, no energy lost",
+    "next_man_up": "Tired offense keeps at least 75% power",
+    "deep_rotation": "Tired defense keeps at least 75% power",
+    "multiple_looks": "+1 yard per family run this drive (max +5)",
+    "identity_offense": "6+ runs: runs +2 yards. 6+ passes: passes +2",
+    "identity_defense": "6+ run stops: rival runs -2 yards. Same for passes",
 }
 
 
@@ -61,10 +66,13 @@ OFFENSE_KINDS = frozenset({
     FootballCoachUpgradeKind.OFFENSE_POWER_BOOST, FootballCoachUpgradeKind.OFFENSE_VOLATILITY_REDUCTION,
     FootballCoachUpgradeKind.OFFENSE_STAMINA_BOOST, FootballCoachUpgradeKind.OFFENSIVE_PLAY_CLOCK_DELTA,
     FootballCoachUpgradeKind.OFFENSIVE_FAMILY_YARDAGE_DELTA, FootballCoachUpgradeKind.INTERCEPTION_RISK_REDUCTION,
+    FootballCoachUpgradeKind.FOURTH_DOWN_PLAY, FootballCoachUpgradeKind.OFFENSE_POWER_FLOOR,
+    FootballCoachUpgradeKind.FAMILY_VARIETY_YARDS, FootballCoachUpgradeKind.OFFENSIVE_IDENTITY_YARDS,
 })
 DEFENSE_KINDS = frozenset({
     FootballCoachUpgradeKind.DEFENSE_POWER_BOOST, FootballCoachUpgradeKind.DEFENSE_VOLATILITY_REDUCTION,
-    FootballCoachUpgradeKind.DEFENSE_STAMINA_BOOST, FootballCoachUpgradeKind.DEFENSIVE_FAMILY_YARDAGE_REDUCTION,
+    FootballCoachUpgradeKind.DEFENSE_STAMINA_BOOST, FootballCoachUpgradeKind.DEFENSE_POWER_FLOOR,
+    FootballCoachUpgradeKind.DEFENSIVE_IDENTITY_YARDS,
 })
 SPECIAL_KINDS = frozenset({
     FootballCoachUpgradeKind.FIELD_GOAL_ACCURACY_BONUS, FootballCoachUpgradeKind.BLOCKED_KICK_RISK_REDUCTION,
@@ -73,7 +81,8 @@ SPECIAL_KINDS = frozenset({
 
 
 def coach_upgrade_area(kind: FootballCoachUpgradeKind) -> str:
-    """OFFENSE, DEFENSE, SPECIAL TEAMS, or PROGRAM (team-wide AP and Bye Week)."""
+    """OFFENSE, DEFENSE, SPECIAL TEAMS, or PROGRAM (team-wide: AP, Bye Week, and
+    Halftime Adjustments)."""
     if kind in OFFENSE_KINDS:
         return "OFFENSE"
     if kind in DEFENSE_KINDS:

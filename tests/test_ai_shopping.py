@@ -371,11 +371,11 @@ def test_team_b_coach_upgrades_change_its_own_plays() -> None:
 
 # -- secret defense ------------------------------------------------------------------------
 
-def test_a_rival_option_fit_clinic_leaves_the_blind_estimate_independent_of_its_call() -> None:
+def test_a_rival_identity_defense_leaves_the_blind_estimate_independent_of_its_call() -> None:
     option = next(d.action for d in OFFENSIVE_PLAY_CATALOG.values() if d.family.value == "option")
     state = match(possession=A, awaited_action=FootballAwaitedAction.OFFENSIVE_PLAY,
                   current_drive_defensive_scheme=DefensiveSchemeAction.RB_RUN,
-                  team_b_coach_upgrades=(_effect("pattern_match"),))
+                  team_b_coach_upgrades=(_effect("identity_defense"),))
     yards = {
         calculate_blind_play_estimate(
             replace(state, current_drive_defensive_scheme=call), option).yards_on_success
@@ -438,7 +438,7 @@ def test_the_run_records_its_rival_builder_and_rejects_unknown_ones() -> None:
 
 
 def test_version_8_runs_migrate_to_the_shopping_builder() -> None:
-    assert CURRENT_SCHEMA_VERSION == 12
+    assert CURRENT_SCHEMA_VERSION == 13
     controller = new_controller(5)
     current = {"run": json.loads(json.dumps(controller.to_save_data()))}
     old = json.loads(json.dumps(current))

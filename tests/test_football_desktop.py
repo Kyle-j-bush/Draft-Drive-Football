@@ -1296,8 +1296,7 @@ def test_match_hand_clock_preview_matches_resolved_play_and_incomplete_rule(
     upgrade_sets = (
         (),
         (_coach_card_effect("tempo_install"),),
-        (_coach_card_effect("huddle_up"),),
-        (_coach_card_effect("tempo_install"), _coach_card_effect("huddle_up")),
+        (_coach_card_effect("tempo_install"), _coach_card_effect("two_minute_drill")),
     )
     hand = (
         FootballCardCopy("preview:rb_run", OffensivePlayAction.RB_RUN.value),

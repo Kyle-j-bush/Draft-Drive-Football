@@ -18,6 +18,9 @@ saved (no format bump).
 * Every drive, halftime, and each overtime round start everyone at 4 bars.
 * Kicks, two-point tries, and Challenge-overturned snaps cost nothing and are not
   rest.
+* Go-For-It Coach (plan step 22F): a 4th-down play (the down before the snap, from the
+  previous event) of the team that owns it costs its two contributors nothing (no
+  Tires extra either); everyone else is as usual. Rebuilt from events like the rest.
 * Every bonus card played (Challenge's own event and the energy cards included) gives
   every player on both teams +1 bar, since nobody plays during the break
   (`BONUS_CARD_TEAM_BARS`).
@@ -33,6 +36,11 @@ saved (no format bump).
   `calculate_matchup_power` takes `offense_energy` / `defense_energy` in bars;
   missing means fresh.
 * The coach stamina upgrades raise effective stamina (capped at 1.0).
+* Next Man Up (offense) and Deep Rotation (defense), plan step 22F: that side's players
+  never keep less than 75% of their power from tiredness (`coach_power_floor`, the
+  `floor` of `power_kept`). A player keeps whichever is higher, the floor or the stamina
+  formula (stamina upgrades included); teams without one still have the 10%
+  `MIN_POWER_KEPT`. The tooltip's "N% power" and the AI shop's energy models use it.
 * Resolution uses everyone's real energy. The blind estimate (`rested_defense=True`)
   uses the offense's real energy and treats the defenders as fully rested, so Fresh
   Legs and Inspire always count as 3+ bars there.

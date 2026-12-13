@@ -1,7 +1,8 @@
 # Shop, rarity unlocks, and coach upgrades
 
 Code: `football_shop.py`, `football_shop_models.py`, `football_shop_catalog.py`,
-`football_shop_offers.py`, `football_rules.py` (coach-upgrade math). Screens:
+`football_shop_offers.py`, `football_rules.py` (coach-upgrade math),
+`football_coach_effects.py` (plan step 22F's situational upgrades). Screens:
 `src/ui/football_shop_view.py`, `football_shop_roster.py`, `football_player_popup.py`,
 `football_shop_unlock.py`. Layout spec (layout A):
 [shop-layout-proposal.md](../shop-layout-proposal.md). Transfers:
@@ -79,8 +80,19 @@ button; Enter, Esc, or a click outside closes it.
 
 ## Coach upgrades
 
-* Available from the shop before week 4 (after week 3), only the 7 Uncommon ones until
-  week 5. The two coach slots cost 4 AP and 6 AP to unlock.
+* Available from the shop before week 4 (after week 3), only the 9 Uncommon ones until
+  week 5, when the 13 Rare ones join; Bye Week (Very Rare) from week 7. 23 in all. The
+  two coach slots cost 4 AP and 6 AP to unlock.
+
+  | Rarity | Coach upgrades (AP) |
+  |---|---|
+  | Uncommon | Two-Minute Drill, Front Seven Film, Fourth-Quarter Conditioning, Iron Lungs, Clean-Pocket Protection (3); Punt Return Lane, Kickoff Return Lane (2); Halftime Adjustments, Go-For-It Coach (3) |
+  | Rare | Rhythm Install, Disguise Package, Tempo Install, Vertical Threat, Ball-Security Clinic (3); Booster Club Drive (4); Facilities Fund (5); Field-Goal Lab (4); Next Man Up, Deep Rotation, Multiple Looks, Identity Offense, Identity Defense (3) |
+  | Very Rare | Bye Week (6) |
+
+* Plan step 22F removed Huddle Up (+10% clock, Rare) and Option Fit Clinic (-10% Option
+  yards under an Option call, Rare) and their effect kinds (save format 13 drops them
+  from old saves; an offer slot holding one is empty for that visit). It added seven.
 * Named coach upgrades are unique for the run, distinct from draft coaches and
   player-upgrade history. Each team's affect only that team's match snapshot
   (`team_a_coach_upgrades` / `team_b_coach_upgrades`; rivals buy theirs in their
@@ -118,6 +130,39 @@ Effect math:
   with a one-second minimum. Incomplete passes stay 5 seconds; conversions and special
   teams keep their clock rules.
 * Depth Chart power projections exclude energy and scheme.
+
+Plan step 22F's upgrades (`football_coach_effects.py`; first guesses, step 23 tunes):
+
+* **Halftime Adjustments** (Uncommon, 3 AP, PROGRAM): if the team trails when the 1st
+  half ends (the score in the first event of period 2), all 8 players get +5 flat power
+  (like a perk's, before energy) for the whole 2nd half and every overtime. Set then;
+  it stays on after taking the lead. A tie is not trailing.
+* **Go-For-It Coach** (Uncommon, 3 AP): a 4th-down offensive play (not a punt, field
+  goal, or try) gets +2 yards, and its two players lose no bars that snap
+  ([energy.md](energy.md)).
+* **Next Man Up / Deep Rotation** (Rare, 3 AP): the offensive / defensive players never
+  keep less than 75% of their power from tiredness ([energy.md](energy.md)).
+* **Multiple Looks** (Rare, 3 AP): +1 yard per different family the offense has run
+  this drive, up to +5 ([plays.md](plays.md)).
+* **Identity Offense** (Rare, 3 AP): 6+ owned run plays (Toss Run, Option, Inside Run
+  copies in the offensive playbook) give run plays +2 yards; 6+ owned pass plays
+  (Screen, Play-Action, Deep) give pass plays +2. Every owned copy counts, wherever it
+  is; bonus and energy cards don't. Both can be on.
+* **Identity Defense** (Rare, 3 AP): 6+ owned defense calls that stop a run family give
+  rival run plays -2 yards; 6+ that stop a pass family give rival pass plays -2. It
+  works whatever the current call is, so it reveals nothing about it. Both can be on.
+* All of them read public facts only (score, down, the drive's snaps, owned decks and
+  upgrades), so they are in the blind estimate (YDS LIVE, every AI offensive choice)
+  and resolution alike: estimate = resolution. Nothing new is saved.
+* Area tags: Halftime Adjustments is PROGRAM (Team Upgrades popup); Next Man Up, Deep
+  Rotation also list in the player popup's coach bonus.
+* Rivals value them in yards a game (`_situational_coach_value`): Halftime by
+  `HALFTIME_TRAIL_CHANCE` × the 2nd half's share of +5 power for all 8; Go-For-It by
+  `FOURTH_DOWN_PLAYS_PER_GAME` × 2; the floors by the power they keep over a
+  `FLOOR_DRIVE_SNAPS` drive (nothing for fresh-legged rosters); Multiple Looks by the
+  expected different families among a drive's earlier snaps from the deck's shares;
+  Identity by its deck counts (0 below 6 of a kind; the rival's run share is taken as
+  half for Identity Defense).
 
 ## Landing screen
 

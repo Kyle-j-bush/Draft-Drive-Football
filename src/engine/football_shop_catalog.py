@@ -428,18 +428,6 @@ def _coach_upgrade_catalog() -> tuple[FootballShopCard, ...]:
             3,
         ),
         _coach_upgrade_card(
-            "huddle_up",
-            "Huddle Up",
-            "Normal offensive card plays use 10% more clock, relative to the "
-            "printed duration. Changes stack and clamp to 75%-125%; round "
-            "half-up to whole seconds, minimum 1. Incomplete passes still use "
-            "5 seconds; conversions and special teams keep their timing.",
-            FootballCoachUpgradeKind.OFFENSIVE_PLAY_CLOCK_DELTA,
-            0.10,
-            rare,
-            3,
-        ),
-        _coach_upgrade_card(
             "vertical_threat",
             "Vertical Threat",
             "Deep Pass-family result-calculation yards improve by 10% after "
@@ -452,21 +440,6 @@ def _coach_upgrade_catalog() -> tuple[FootballShopCard, ...]:
             rare,
             3,
             family=FootballCardFamily.DEEP_PASS,
-        ),
-        _coach_upgrade_card(
-            "pattern_match",
-            "Option Fit Clinic",
-            "When your defense selects an Option-family defense call, reduce "
-            "opposing Option-family result-calculation yards by 10% after "
-            "additive perks and before the -5 to 25 yard cap. Negative gains "
-            "become 10% more negative; zero stays zero. Opposing family effects "
-            "combine additively before the direction is applied. Incomplete "
-            "passes and interceptions remain zero; play risks and breakaway gains are unchanged.",
-            FootballCoachUpgradeKind.DEFENSIVE_FAMILY_YARDAGE_REDUCTION,
-            0.10,
-            rare,
-            3,
-            family=FootballCardFamily.OPTION,
         ),
         _coach_upgrade_card(
             "ball_security_clinic",
@@ -522,6 +495,88 @@ def _coach_upgrade_catalog() -> tuple[FootballShopCard, ...]:
             2,
             uncommon,
             2,
+        ),
+        # Plan step 22F.
+        _coach_upgrade_card(
+            "halftime_adjustments",
+            "Halftime Adjustments",
+            "If your team trails when the 1st half ends, all 8 of your players get +5 "
+            "power for the whole 2nd half and any overtime. It is a flat bonus like a "
+            "perk's, added before energy. It is set at halftime and stays on even if "
+            "you take the lead.",
+            FootballCoachUpgradeKind.HALFTIME_TRAILING_POWER,
+            5,
+            uncommon,
+            3,
+        ),
+        _coach_upgrade_card(
+            "go_for_it_coach",
+            "Go-For-It Coach",
+            "When your offense runs a play on 4th down, it gains +2 yards (added with "
+            "the perks' yards, before the -5 to 25 yard cap), and its two players lose "
+            "no energy bars that snap. Punts, field goals, and tries are not plays.",
+            FootballCoachUpgradeKind.FOURTH_DOWN_PLAY,
+            2,
+            uncommon,
+            3,
+        ),
+        _coach_upgrade_card(
+            "next_man_up",
+            "Next Man Up",
+            "Your offensive players never drop below 75% of their power from "
+            "tiredness, however many bars they have lost. With a stamina upgrade, "
+            "each player keeps whichever is higher.",
+            FootballCoachUpgradeKind.OFFENSE_POWER_FLOOR,
+            0.75,
+            rare,
+            3,
+        ),
+        _coach_upgrade_card(
+            "deep_rotation",
+            "Deep Rotation",
+            "Your defensive players never drop below 75% of their power from "
+            "tiredness, however many bars they have lost. With a stamina upgrade, "
+            "each player keeps whichever is higher.",
+            FootballCoachUpgradeKind.DEFENSE_POWER_FLOOR,
+            0.75,
+            rare,
+            3,
+        ),
+        _coach_upgrade_card(
+            "multiple_looks",
+            "Multiple Looks",
+            "Each of your plays gains +1 yard for every different play family your "
+            "offense has already run this drive, up to +5 (added with the perks' "
+            "yards, before the -5 to 25 yard cap). Tries and snaps a Challenge "
+            "overturned do not count.",
+            FootballCoachUpgradeKind.FAMILY_VARIETY_YARDS,
+            1,
+            rare,
+            3,
+        ),
+        _coach_upgrade_card(
+            "identity_offense",
+            "Identity Offense",
+            "If your offensive playbook holds 6 or more run plays (Toss Run, Option, "
+            "Inside Run), your run plays gain +2 yards. If it holds 6 or more pass "
+            "plays (Screen, Play-Action, Deep), your pass plays gain +2 yards. Every "
+            "owned copy counts; bonus and energy cards do not. Both can be on.",
+            FootballCoachUpgradeKind.OFFENSIVE_IDENTITY_YARDS,
+            2,
+            rare,
+            3,
+        ),
+        _coach_upgrade_card(
+            "identity_defense",
+            "Identity Defense",
+            "If you own 6 or more defense calls that stop a run family, rival run "
+            "plays gain 2 fewer yards. If you own 6 or more that stop a pass family, "
+            "rival pass plays gain 2 fewer yards. It works whatever your current "
+            "defense call is. Both can be on.",
+            FootballCoachUpgradeKind.DEFENSIVE_IDENTITY_YARDS,
+            2,
+            rare,
+            3,
         ),
     )
 

@@ -564,7 +564,7 @@ def test_a_mid_match_save_with_the_new_cards_continues_identically() -> None:
     from src.persistence.migrations import CURRENT_SCHEMA_VERSION
     from tests.football_run_driver import new_controller, step
 
-    assert CURRENT_SCHEMA_VERSION == 12  # nothing new is saved
+    assert CURRENT_SCHEMA_VERSION == 13  # nothing new is saved
     controller = new_controller(5)
     rng = random.Random(5)
     while controller.state.match is None:

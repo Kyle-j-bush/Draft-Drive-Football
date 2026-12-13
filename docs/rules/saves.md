@@ -19,6 +19,7 @@ steps).
 | 10 | rival habits (rewrites nothing): a snap event may carry `defense_reset` |
 | 11 | coin toss and college overtime: the simulator's `toss_rng`; a match saved in the old sudden-death overtime goes to a fresh round 1 with its toss pending |
 | 12 | the seven plan step 22C power perks: `_migrate_11_to_12` drops the removed perk kinds from match-event activations and renames players still carrying an old type name (IDs unchanged) |
+| 13 | plan step 22F's coach upgrades: `_migrate_12_to_13` drops Huddle Up (`huddle_up`) and Option Fit Clinic (`pattern_match`) from the shop's owned upgrades and purchases, empties an offer slot holding one, and drops them from both teams' upgrades in the live match and the Challenge snapshot |
 
 ## Playtest log
 

@@ -31,6 +31,7 @@ from src.engine.football_enums import (
     FootballPosition,
     FootballTransferTier,
     PASS_FAMILIES,
+    RUN_FAMILIES,
 )
 from src.engine.football_roster import FootballRoster
 from src.engine.football_ai_draft import draft_roster, with_power_bonus
@@ -103,6 +104,9 @@ from src.engine.football_fatigue import (
 )
 from src.engine.football_estimates import calculate_play_estimate
 from src.engine.football_rules import (
+    IDENTITY_MIN_COPIES,
+    MAX_FAMILY_VARIETY_YARDS,
+    coach_power_floor,
     coach_power_multiplier,
     coach_stamina_bonus,
     effective_player_stamina,
@@ -144,6 +148,18 @@ PERK_POWER = MappingProxyType({
     FootballPlayerPerkKind.SIDELINE_HELP: 5.0,
 })
 FUTURE_AP_VALUE_PER_SHOP = 10.0
+# Plan step 22F's coach upgrades, in yards a game (first guesses; step 23 tunes).
+# Halftime Adjustments: the chance a team trails as the 1st half ends, times the
+# 2nd half's share of the game (overtime ignored).
+HALFTIME_TRAIL_CHANCE = 0.40
+SECOND_HALF_SHARE = 0.5
+# Go-For-It Coach: 4th-down plays a team runs a game (the free bars are not valued).
+FOURTH_DOWN_PLAYS_PER_GAME = 1.5
+# Next Man Up / Deep Rotation: a long drive in the every-other-snap energy model
+# (``average_drive_power``), since the floor only helps players several bars down.
+FLOOR_DRIVE_SNAPS = 10
+# Identity Defense: the rival's runs' (and passes') share of its plays, unknown here.
+RIVAL_RUN_SHARE = 0.5
 # Bonus cards (each copy once per half: a played copy is out until halftime). A
 # copy is worth at most two plays a game, one per half: ``bonus_plays_per_game``.
 # A team sees about BONUS_HALF_CARDS_SEEN offensive cards a half (its deal plus
@@ -511,6 +527,9 @@ class _TeamValues:
             if card.coach_upgrade_effect is not None
         )
 
+    def power_floor(self, offense: bool) -> float | None:
+        return coach_power_floor(self.coach_effects(), offense=offense)
+
     # -- decks ------------------------------------------------------------------
     def offense_values(self, deck: tuple[FootballCardCopy, ...] | None = None) -> list[float]:
         deck = self.shop.offensive_deck if deck is None else deck
@@ -583,7 +602,10 @@ class _TeamValues:
         higher = min(1.0, stamina + STAMINA_VALUE_STEP)
         if higher <= stamina:
             return 0.0
-        gain = average_drive_power(higher) - average_drive_power(stamina)
+        floor = self.power_floor(position in OFFENSIVE_POSITIONS)
+        gain = (
+            average_drive_power(higher, floor=floor) - average_drive_power(stamina, floor=floor)
+        )
         return player.power * gain / (higher - stamina)
 
     def yards_per_game(self, position: FootballPosition, power_equivalent: float) -> float:
@@ -675,7 +697,7 @@ class _TeamValues:
         for position in OFFENSIVE_POSITIONS:
             player = self.roster.players[position]
             stamina = effective_player_stamina(player, coach_stamina_bonus(effects, offense=True))
-            gained = restored_drive_power(stamina, bars_lost, bars)
+            gained = restored_drive_power(stamina, bars_lost, bars, floor=self.power_floor(True))
             total += (
                 player.power * gained * POWER_YARDAGE_MULTIPLIER * usage[position]
                 * ENERGY_REMAINING_SNAPS
@@ -793,10 +815,6 @@ class _TeamValues:
                      if c.card_id in OFFENSIVE_PLAY_CATALOG]
             share = sum(p.family is effect.family for p in plays) / max(1, len(plays))
             return SNAPS_PER_GAME * share * 1.5 * effect.magnitude * 7.0
-        if kind is _K.DEFENSIVE_FAMILY_YARDAGE_REDUCTION:
-            schemes = [DEFENSIVE_SCHEME_CATALOG[c.card_id] for c in self.shop.defensive_deck]
-            share = sum(s.family is effect.family for s in schemes) / max(1, len(schemes))
-            return SNAPS_PER_GAME * share / 6 * effect.magnitude * 5.0
         if kind is _K.INTERCEPTION_RISK_REDUCTION:
             return SNAPS_PER_GAME * 0.5 * 0.03 * effect.magnitude * TURNOVER_YARDS
         if kind is _K.FIELD_GOAL_ACCURACY_BONUS:
@@ -809,6 +827,67 @@ class _TeamValues:
             return 3 * effect.magnitude
         if kind is _K.OFFENSIVE_PLAY_CLOCK_DELTA:
             return 0.5 if effect.magnitude < 0 else 0.0
+        return self._situational_coach_value(effect)
+
+    def _situational_coach_value(self, effect: FootballCoachUpgradeEffect) -> float:
+        """Plan step 22F's coach upgrades, in yards a game for this team's roster
+        and decks (``football_coach_effects`` has the rules)."""
+        kind = effect.kind
+        roster = self.roster
+        plays = [OFFENSIVE_PLAY_CATALOG[c.card_id] for c in self.shop.offensive_deck
+                 if c.card_id in OFFENSIVE_PLAY_CATALOG]
+        if kind is _K.HALFTIME_TRAILING_POWER:
+            return HALFTIME_TRAIL_CHANCE * SECOND_HALF_SHARE * sum(
+                self.yards_per_game(p, effect.magnitude) for p in FootballPosition
+            )
+        if kind is _K.FOURTH_DOWN_PLAY:
+            return FOURTH_DOWN_PLAYS_PER_GAME * effect.magnitude
+        if kind in (_K.OFFENSE_POWER_FLOOR, _K.DEFENSE_POWER_FLOOR):
+            offense = kind is _K.OFFENSE_POWER_FLOOR
+            current = self.power_floor(offense)
+            floor = effect.magnitude if current is None else max(current, effect.magnitude)
+            total = 0.0
+            for p in FootballPosition:
+                if (p in OFFENSIVE_POSITIONS) is not offense:
+                    continue
+                stamina = effective_player_stamina(
+                    roster.players[p], coach_stamina_bonus(self.coach_effects(), offense=offense),
+                )
+                kept = (
+                    average_drive_power(stamina, FLOOR_DRIVE_SNAPS, floor)
+                    - average_drive_power(stamina, FLOOR_DRIVE_SNAPS, current)
+                )
+                total += self.yards_per_game(p, roster.players[p].power * kept)
+            return total
+        if kind is _K.FAMILY_VARIETY_YARDS:
+            # Expected different families among a drive's earlier snaps when each
+            # snap's family follows the deck's shares, averaged over the drive.
+            counts = Counter(p.family for p in plays)
+            shares = [count / max(1, len(plays)) for count in counts.values()]
+            per_snap = sum(
+                min(MAX_FAMILY_VARIETY_YARDS, effect.magnitude * sum(
+                    1.0 - (1.0 - share) ** earlier for share in shares
+                ))
+                for earlier in range(AVERAGE_DRIVE_SNAPS)
+            ) / AVERAGE_DRIVE_SNAPS
+            return SNAPS_PER_GAME * per_snap
+        if kind is _K.OFFENSIVE_IDENTITY_YARDS:
+            runs = sum(p.family in RUN_FAMILIES for p in plays)
+            passes = sum(p.family in PASS_FAMILIES for p in plays)
+            total = max(1, len(plays))
+            return SNAPS_PER_GAME * effect.magnitude * (
+                (runs / total if runs >= IDENTITY_MIN_COPIES else 0.0)
+                + (passes / total if passes >= IDENTITY_MIN_COPIES else 0.0)
+            )
+        if kind is _K.DEFENSIVE_IDENTITY_YARDS:
+            calls = [DEFENSIVE_SCHEME_CATALOG[c.card_id] for c in self.shop.defensive_deck
+                     if c.card_id in DEFENSIVE_SCHEME_CATALOG]
+            runs = sum(call.family in RUN_FAMILIES for call in calls)
+            passes = sum(call.family in PASS_FAMILIES for call in calls)
+            return SNAPS_PER_GAME * effect.magnitude * (
+                (RIVAL_RUN_SHARE if runs >= IDENTITY_MIN_COPIES else 0.0)
+                + (1.0 - RIVAL_RUN_SHARE if passes >= IDENTITY_MIN_COPIES else 0.0)
+            )
         return 0.0
 
 

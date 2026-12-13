@@ -21,6 +21,7 @@ from src.engine.football_rules import (
     MATCHED_SCHEME_DEFENSE_MULTIPLIER,
     MATCHED_SCHEME_OFFENSE_MULTIPLIER,
     _scheme_matches_play,
+    coach_power_floor,
     coach_power_multiplier,
     coach_stamina_bonus,
     effective_player_stamina,
@@ -40,11 +41,13 @@ def _adjusted_player_power(
     *,
     stamina_bonus: float = 0.0,
     power_delta: float = 0.0,
+    power_floor: float | None = None,
 ) -> float:
     """Base power plus flat perk power (floor 0), then the player's energy: each
-    lost bar costs 0.5 x (1 - effective stamina) (``football_fatigue.power_kept``)."""
+    lost bar costs 0.5 x (1 - effective stamina), never below the side's coach power
+    floor (``football_fatigue.power_kept``)."""
     return max(0.0, player.power + power_delta) * power_kept(
-        bars, effective_player_stamina(player, stamina_bonus),
+        bars, effective_player_stamina(player, stamina_bonus), power_floor,
     )
 
 
@@ -103,12 +106,15 @@ def calculate_matchup_power(
     _, defense_coach = coaches_for_assignment(defense_roster.coach_assignment)
     offense_stamina_bonus = coach_stamina_bonus(offense_coach_upgrades, offense=True)
     defense_stamina_bonus = coach_stamina_bonus(defense_coach_upgrades, offense=False)
+    offense_floor = coach_power_floor(offense_coach_upgrades, offense=True)
+    defense_floor = coach_power_floor(defense_coach_upgrades, offense=False)
     offense_power = sum(
         _adjusted_player_power(
             player,
             offense_energy.get(player.position, FULL_BARS),
             stamina_bonus=offense_stamina_bonus,
             power_delta=perk_inputs.power_delta("offense", player.position) + offense_card_power,
+            power_floor=offense_floor,
         )
         * player_contribution_modifier(
             offense_coach.position_modifiers[player.position]
@@ -123,6 +129,7 @@ def calculate_matchup_power(
             defense_energy.get(player.position, FULL_BARS),
             stamina_bonus=defense_stamina_bonus,
             power_delta=perk_inputs.power_delta("defense", player.position) + defense_card_power,
+            power_floor=defense_floor,
         )
         * player_contribution_modifier(
             defense_coach.position_modifiers[player.position]

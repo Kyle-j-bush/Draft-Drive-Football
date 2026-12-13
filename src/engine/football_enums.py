@@ -219,13 +219,20 @@ class FootballCoachUpgradeKind(str, Enum):
     FUTURE_SHOP_AP = "future_shop_ap"
     OFFENSIVE_PLAY_CLOCK_DELTA = "offensive_play_clock_delta"
     OFFENSIVE_FAMILY_YARDAGE_DELTA = "offensive_family_yardage_delta"
-    DEFENSIVE_FAMILY_YARDAGE_REDUCTION = "defensive_family_yardage_reduction"
     INTERCEPTION_RISK_REDUCTION = "interception_risk_reduction"
     FIELD_GOAL_ACCURACY_BONUS = "field_goal_accuracy_bonus"
     BLOCKED_KICK_RISK_REDUCTION = "blocked_kick_risk_reduction"
     PUNT_RETURN_YARDS_BONUS = "punt_return_yards_bonus"
     KICKOFF_RETURN_YARDS_BONUS = "kickoff_return_yards_bonus"
     BYE_WEEK = "bye_week"
+    # Plan step 22F.
+    HALFTIME_TRAILING_POWER = "halftime_trailing_power"
+    FOURTH_DOWN_PLAY = "fourth_down_play"
+    OFFENSE_POWER_FLOOR = "offense_power_floor"
+    DEFENSE_POWER_FLOOR = "defense_power_floor"
+    FAMILY_VARIETY_YARDS = "family_variety_yards"
+    OFFENSIVE_IDENTITY_YARDS = "offensive_identity_yards"
+    DEFENSIVE_IDENTITY_YARDS = "defensive_identity_yards"
 
 
 @dataclass(frozen=True)
@@ -259,10 +266,12 @@ class FootballCoachUpgradeEffect:
             self.magnitude <= 0 or int(self.magnitude) != self.magnitude
         ):
             raise ValueError("Future-shop AP bonuses must be positive whole numbers.")
-        family_required = self.kind in (
-            FootballCoachUpgradeKind.OFFENSIVE_FAMILY_YARDAGE_DELTA,
-            FootballCoachUpgradeKind.DEFENSIVE_FAMILY_YARDAGE_REDUCTION,
-        )
+        if self.kind in (
+            FootballCoachUpgradeKind.OFFENSE_POWER_FLOOR,
+            FootballCoachUpgradeKind.DEFENSE_POWER_FLOOR,
+        ) and self.magnitude > 1:
+            raise ValueError("A power floor is a share of power, at most 1.")
+        family_required = self.kind is FootballCoachUpgradeKind.OFFENSIVE_FAMILY_YARDAGE_DELTA
         if family_required != (self.family is not None):
             raise ValueError(
                 "Only family-specific coach upgrades may specify a card family."
