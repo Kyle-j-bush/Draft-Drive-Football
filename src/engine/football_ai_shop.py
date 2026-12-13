@@ -16,6 +16,7 @@ import random
 from collections import Counter
 from dataclasses import dataclass
 from math import comb
+from types import MappingProxyType
 
 from src.engine.football import FootballCardCopy
 from src.engine.football_enums import (
@@ -25,6 +26,7 @@ from src.engine.football_enums import (
     FootballCardFamily,
     FootballCoachUpgradeEffect,
     FootballCoachUpgradeKind,
+    FootballPlayerPerkKind,
     FootballPosition,
     FootballTransferTier,
     PASS_FAMILIES,
@@ -45,6 +47,7 @@ from src.engine.football_decks import (
 from src.engine.football_player_catalog import (
     OFFENSIVE_POSITIONS,
     player_contribution_modifier,
+    player_type_for_id,
 )
 from src.engine.football_playoffs import (
     FINAL_GAME_NUMBER,
@@ -95,7 +98,21 @@ NAMED_CARD_YARDS_WEIGHT = 0.75  # a named card's base-yard edge over its family'
 SCORE_STAT_WEIGHTS = (1.0, 40.0, 100.0)
 HARD_STAT_WEIGHTS = (1.0, None, 10.0)
 VERY_RARE_PERK_POWER = 3.0
-RARE_FROM_BASIC_PERK_POWER = 2.0
+RARE_FROM_BASIC_PERK_POWER = 2.0  # any other drafted specialist's perk
+# The power perks (plan step 22C), in power on each of their owner's snaps: the
+# average bonus over a game (Closer's last 2:00, Wakes Up Late's -3 then +5,
+# Momentum's climb to +5, Fresh Legs and Inspire while fresh), with the boosts
+# to other players (Decoy, Inspire, Sideline Help) counted on the owner's snaps.
+# First guesses; step 23 tunes them.
+PERK_POWER = MappingProxyType({
+    FootballPlayerPerkKind.CLOSER: 1.0,
+    FootballPlayerPerkKind.WAKES_UP_LATE: 1.0,
+    FootballPlayerPerkKind.MOMENTUM: 2.5,
+    FootballPlayerPerkKind.DECOY: 4.5,
+    FootballPlayerPerkKind.FRESH_LEGS: 4.0,
+    FootballPlayerPerkKind.INSPIRE: 4.0,
+    FootballPlayerPerkKind.SIDELINE_HELP: 5.0,
+})
 FUTURE_AP_VALUE_PER_SHOP = 10.0
 # Bonus cards (each copy once per half: a played copy is out until halftime). A
 # copy is worth at most two plays a game, one per half: ``bonus_plays_per_game``.
@@ -525,8 +542,8 @@ class _TeamValues:
         )
         if transfer.tier is FootballTransferTier.VERY_RARE:
             equivalent += VERY_RARE_PERK_POWER
-        elif current.player_type_id is None or current.player_type_id.startswith("basic_"):
-            equivalent += RARE_FROM_BASIC_PERK_POWER
+        else:
+            equivalent += perk_power(transfer.type_id) - perk_power(current.player_type_id)
         lost = sum(
             self.upgrade_per_game(upgrade)
             for upgrade in self.shop.state.pending_player_upgrades
@@ -693,6 +710,15 @@ def _knapsack(options: list[tuple[float, int, tuple]], capacity: int) -> list:
             if spent <= capacity and (spent not in best or best[spent][0] < total + value):
                 best[spent] = (total + value, chosen + [option])
     return max(best.values(), key=lambda item: item[0])[1]
+
+
+def perk_power(type_id: str | None) -> float:
+    """A drafted type's perk in power per owner snap: ``PERK_POWER`` for the power
+    perks, ``RARE_FROM_BASIC_PERK_POWER`` for any other perk, 0 for Basic."""
+    perk = player_type_for_id(type_id).perk if type_id is not None else None
+    if perk is None:
+        return 0.0
+    return PERK_POWER.get(perk.kind, RARE_FROM_BASIC_PERK_POWER)
 
 
 class FootballAIShopPolicy:

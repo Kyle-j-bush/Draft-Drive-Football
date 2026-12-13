@@ -535,8 +535,10 @@ def test_stat_box_rows_are_even_and_nothing_touches_for_every_player() -> None:
     box = pygame.Rect(inner.left, card.top + draft_view._STATS_TOP, inner.width, draft_view._STATS_HEIGHT)
     for player_type in PLAYER_TYPES:
         base = player_from_type(player_type)
+        # Decimal base powers (a rolled 51.25 shows "51.3") are the widest numbers.
         for power, volatility, stamina in ((base.power - 2, base.volatility - 0.01, base.stamina - 0.03),
-                                           (base.power + 2, base.volatility + 0.01, base.stamina + 0.03)):
+                                           (base.power + 2, base.volatility + 0.01, base.stamina + 0.03),
+                                           (base.power + 2.25, base.volatility, base.stamina)):
             player = replace(base, power=power, volatility=round(volatility, 2), stamina=round(stamina, 2))
             for modifier in (-0.1, 0.0, 0.05, 0.1, 0.2):
                 # Only the modifiers matter here (a stand-in pair, not a valid staff).

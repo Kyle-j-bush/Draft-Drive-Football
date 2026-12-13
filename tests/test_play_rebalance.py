@@ -246,7 +246,7 @@ def _mid_match_controller() -> FootballGameController:
 
 @pytest.mark.slow
 def test_version_6_saves_convert_retired_plays_and_keep_playing() -> None:
-    assert CURRENT_SCHEMA_VERSION == 11  # 7 -> 8 and 9 -> 10 rewrite nothing; 8 -> 9 adds rival_builder; 10 -> 11 keeps a saved toss_rng
+    assert CURRENT_SCHEMA_VERSION == 12  # 7 -> 8 and 9 -> 10 rewrite nothing; 8 -> 9 adds rival_builder; 10 -> 11 keeps a saved toss_rng; 11 -> 12 changes nothing here
     controller = _mid_match_controller()
     current = {"run": json.loads(json.dumps(controller.to_save_data()))}
     old = copy.deepcopy(current)

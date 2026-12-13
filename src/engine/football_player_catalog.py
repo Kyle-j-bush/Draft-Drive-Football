@@ -52,7 +52,6 @@ class FootballPerkLimit(str, Enum):
     DRIVE = "drive"  # once per drive (yours or the rival's)
     HALF = "half"  # once per half; each overtime round is its own half
     GAME = "game"
-    CHARGE = "charge"  # one stored effect waiting for a later play
 
 
 class FootballPerkEffectType(str, Enum):
@@ -178,16 +177,16 @@ _SPECIALIST_BASE_STATS: Mapping[str, tuple[int, int, int]] = MappingProxyType({
     "qb_rb_mesh_reader": (52, 9, 56),
     "qb_rb_option_ledger": (51, 8, 55),
     "qb_wr_boundary_captain": (52, 10, 60),
-    "qb_wr_vertical_architect": (58, 14, 48),
+    "qb_wr_vertical_architect": (56, 11, 52),
     "qb_oline_pocket_anchor": (53, 7, 52),
-    "qb_oline_silent_count": (52, 7, 54),
+    "qb_oline_silent_count": (53, 8, 53),
     "rb_qb_checkdown_back": (50, 8, 58),
-    "rb_qb_option_keeper": (53, 11, 54),
+    "rb_qb_option_keeper": (52, 10, 56),
     "rb_wr_orbit_runner": (57, 15, 52),
     "rb_wr_slot_outlet": (50, 8, 56),
     "rb_oline_gap_runner": (59, 14, 44),
     "rb_oline_pull_guard_back": (55, 10, 52),
-    "wr_qb_route_technician": (51, 7, 55),
+    "wr_qb_route_technician": (50, 8, 56),
     "wr_qb_vertical_threat": (58, 15, 48),
     "wr_rb_screen_outlet": (52, 8, 56),
     "wr_rb_motion_receiver": (54, 10, 55),
@@ -199,7 +198,7 @@ _SPECIALIST_BASE_STATS: Mapping[str, tuple[int, int, int]] = MappingProxyType({
     "oline_rb_pull_guard": (58, 13, 48),
     "oline_wr_screen_setter": (52, 9, 55),
     "oline_wr_space_creator": (55, 11, 52),
-    "dline_lb_a_gap_plug": (57, 9, 46),
+    "dline_lb_a_gap_plug": (56, 10, 46),
     "dline_lb_edge_setter": (55, 10, 54),
     "dline_cb_contain_end": (52, 7, 55),
     "dline_cb_rush_contain": (54, 11, 54),
@@ -212,11 +211,11 @@ _SPECIALIST_BASE_STATS: Mapping[str, tuple[int, int, int]] = MappingProxyType({
     "lb_s_robber_backer": (53, 11, 56),
     "lb_s_green_dog_blitzer": (58, 15, 50),
     "cb_dline_edge_corner": (52, 8, 56),
-    "cb_dline_force_corner": (55, 10, 52),
+    "cb_dline_force_corner": (47, 6, 58),  # about 6 below the other CBs
     "cb_lb_nickel_matcher": (53, 9, 55),
     "cb_lb_underneath_bracket": (51, 7, 54),
     "cb_s_deep_half_corner": (54, 8, 50),
-    "cb_s_trail_corner": (57, 15, 50),
+    "cb_s_trail_corner": (52, 9, 56),
     "s_dline_post_safety": (51, 7, 55),
     "s_dline_blitz_safety": (58, 14, 48),
     "s_lb_box_safety": (57, 11, 50),
@@ -234,9 +233,9 @@ _DL, _LB, _CB, _S = (
     FootballPosition.CORNERBACKS, FootballPosition.SAFETIES,
 )
 _K = FootballPlayerPerkKind
-_EVERY, _DRIVE, _HALF, _GAME, _CHARGE = (
+_EVERY, _DRIVE, _HALF, _GAME = (
     FootballPerkLimit.EVERY, FootballPerkLimit.DRIVE, FootballPerkLimit.HALF,
-    FootballPerkLimit.GAME, FootballPerkLimit.CHARGE,
+    FootballPerkLimit.GAME,
 )
 _STATS, _CARDS, _YARDS, _TURNOVERS = (
     FootballPerkEffectType.STATS, FootballPerkEffectType.CARDS,
@@ -248,16 +247,16 @@ _SPECIALISTS = (
     _specialist("qb_rb_mesh_reader", _QB, "Mesh Reader", _K.MESH_READ, "Mesh Read", _DRIVE, _CARDS, cards=1, yards=4),
     _specialist("qb_rb_option_ledger", _QB, "Option Ledger", _K.OPTION_LEDGER, "Option Ledger", _GAME, _CARDS, families=4, cards=2),
     _specialist("qb_wr_boundary_captain", _QB, "Boundary Captain", _K.HURRY_UP_CAPTAIN, "Hurry-Up Captain", _EVERY, _YARDS, window_seconds=180, seconds=8),
-    _specialist("qb_wr_vertical_architect", _QB, "Vertical Architect", _K.SHOT_SETUP, "Shot Setup", _CHARGE, _TURNOVERS, incompletion=-0.12),
+    _specialist("qb_wr_vertical_architect", _QB, "Slow Starter", _K.WAKES_UP_LATE, "Wakes Up Late", _EVERY, _STATS, penalty=3, power=5),
     _specialist("qb_oline_pocket_anchor", _QB, "Pocket Anchor", _K.POCKET_PRESENCE, "Pocket Presence", _EVERY, _STATS, from_snap=5, power=5),
-    _specialist("qb_oline_silent_count", _QB, "Silent-Count Caller", _K.SILENT_COUNT, "Silent Count", _HALF, _STATS),
+    _specialist("qb_oline_silent_count", _QB, "Clutch Passer", _K.CLOSER, "Closer", _EVERY, _STATS, window_seconds=120, power=5),
     _specialist("rb_qb_checkdown_back", _RB, "Checkdown Back", _K.CHECKDOWN, "Checkdown", _EVERY, _YARDS, yards=2),
-    _specialist("rb_qb_option_keeper", _RB, "Toss Keeper", _K.KEEP_READ, "Keep Read", _HALF, _TURNOVERS),
+    _specialist("rb_qb_option_keeper", _RB, "Momentum Back", _K.MOMENTUM, "Momentum", _EVERY, _STATS, power=1, cap=5),
     _specialist("rb_wr_orbit_runner", _RB, "Orbit Runner", _K.ORBIT_BREAKAWAY, "Orbit Breakaway", _HALF, _TURNOVERS, chance=0.25, yards=8),
     _specialist("rb_wr_slot_outlet", _RB, "Slot Outlet", _K.OUTLET_REPEAT, "Outlet Repeat", _DRIVE, _CARDS),
     _specialist("rb_oline_gap_runner", _RB, "Gap Runner", _K.DOWNHILL, "Downhill", _EVERY, _YARDS, yards=1, run_yards=2),
     _specialist("rb_oline_pull_guard_back", _RB, "Pull-Guard Back", _K.FALL_FORWARD, "Fall Forward", _DRIVE, _YARDS, yards=1),
-    _specialist("wr_qb_route_technician", _WR, "Route Technician", _K.HOT_ROUTE, "Hot Route", _DRIVE, _CARDS),
+    _specialist("wr_qb_route_technician", _WR, "Decoy Receiver", _K.DECOY, "Decoy", _EVERY, _STATS, power=5),
     _specialist("wr_qb_vertical_threat", _WR, "Field Stretcher", _K.CONTESTED_CATCH, "Contested Catch", _GAME, _TURNOVERS),
     _specialist("wr_rb_screen_outlet", _WR, "Chain Mover", _K.MOVE_THE_STICKS, "Move the Sticks", _HALF, _YARDS, yards=2),
     _specialist("wr_rb_motion_receiver", _WR, "Motion Receiver", _K.MOTION_JUMP, "Motion Jump", _DRIVE, _STATS, power=8),
@@ -269,7 +268,7 @@ _SPECIALISTS = (
     _specialist("oline_rb_pull_guard", _OL, "Pull Guard", _K.PULL_LEAD, "Pull Lead", _EVERY, _STATS, distance=3, power=10),
     _specialist("oline_wr_screen_setter", _OL, "Max Protector", _K.SCREEN_WALL, "Pass Wall", _DRIVE, _STATS, power=8),
     _specialist("oline_wr_space_creator", _OL, "Space Creator", _K.BREATHING_ROOM, "Breathing Room", _EVERY, _YARDS, threshold=20, yards=5),
-    _specialist("dline_lb_a_gap_plug", _DL, "A-Gap Plug", _K.HOLD_THE_FRONT, "Hold the Front", _DRIVE, _CARDS),
+    _specialist("dline_lb_a_gap_plug", _DL, "Sprint Rusher", _K.FRESH_LEGS, "Fresh Legs", _EVERY, _STATS, bars=3, power=5),
     _specialist("dline_lb_edge_setter", _DL, "Edge Setter", _K.EDGE_SET, "Edge Set", _DRIVE, _STATS, power=8),
     _specialist("dline_cb_contain_end", _DL, "Contain End", _K.CONTAIN, "Contain", _EVERY, _YARDS, cap=6),
     _specialist("dline_cb_rush_contain", _DL, "Rush Contain", _K.COLLAPSE, "Collapse", _DRIVE, _CARDS),
@@ -282,11 +281,11 @@ _SPECIALISTS = (
     _specialist("lb_s_robber_backer", _LB, "Robber Backer", _K.SHORT_FIELD, "Short Field", _EVERY, _YARDS, yards=5),
     _specialist("lb_s_green_dog_blitzer", _LB, "Green-Dog Blitzer", _K.GREEN_DOG, "Green Dog", _GAME, _CARDS),
     _specialist("cb_dline_edge_corner", _CB, "Edge Corner", _K.KEEP_IT_INBOUNDS, "Keep It Inbounds", _EVERY, _YARDS, seconds=6),
-    _specialist("cb_dline_force_corner", _CB, "Force Corner", _K.FORCE_AND_FOLD, "Force & Fold", _EVERY, _STATS),
+    _specialist("cb_dline_force_corner", _CB, "Coaching Corner", _K.SIDELINE_HELP, "Sideline Help", _EVERY, _STATS, power=3),
     _specialist("cb_lb_nickel_matcher", _CB, "Nickel Matcher", _K.NICKEL_LOCK, "Nickel Lock", _EVERY, _STATS, power=8),
     _specialist("cb_lb_underneath_bracket", _CB, "Underneath Bracket", _K.BRACKET, "Bracket", _GAME, _CARDS),
     _specialist("cb_s_deep_half_corner", _CB, "Deep-Half Corner", _K.DEEP_LOCK, "Deep Lock", _EVERY, _YARDS, cap=8),
-    _specialist("cb_s_trail_corner", _CB, "Trail Corner", _K.BAIT_AND_JUMP, "Bait & Jump", _HALF, _TURNOVERS, interception=0.08),
+    _specialist("cb_s_trail_corner", _CB, "Captain Corner", _K.INSPIRE, "Inspire", _EVERY, _STATS, bars=3, power=2),
     _specialist("s_dline_post_safety", _S, "Post Safety", _K.LAST_LINE, "Last Line", _GAME, _YARDS, distance=5),
     _specialist("s_dline_blitz_safety", _S, "Blitz Safety", _K.SAFETY_BLITZ, "Safety Blitz", _EVERY, _TURNOVERS, incompletion=0.10, yards=2),
     _specialist("s_lb_box_safety", _S, "Box Safety", _K.DOWNHILL_FILL, "Downhill Fill", _EVERY, _STATS, power=10),

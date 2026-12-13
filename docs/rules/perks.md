@@ -39,7 +39,7 @@ cornerbacks, safeties. Coach and special teams are separate from those slots.
 * Specialist perks are active for both teams. Each is a typed kind with values in
   `football_player_catalog.py`. Wording (card line of 60 characters or fewer, full
   rules, callouts, preview notes) comes only from `src/ui/football_player_perks.py`.
-* Perk history (snap index, uses, charges) is rebuilt from match events by
+* Perk history (snap index, uses, first downs) is rebuilt from match events by
   `football_perk_context.py`, never stored on the simulator. Uses spent on a
   challenged play are not refunded.
 * Estimate perks live in `calculate_match_play_estimate`. Resolution uses it with the
@@ -57,9 +57,7 @@ cornerbacks, safeties. Coach and special teams are separate from those slots.
 | Perk | Limit | Values |
 |---|---|---|
 | Mesh Read | 1/drive | Toss Run of 4+ yards pulls 1 Play-Action card |
-| Shot Setup | charge | next Deep Pass this half −12% incompletion |
 | Checkdown | every | RB play after an incompletion +2 yards |
-| Keep Read | 1/half | 3rd/4th-down or 2-point Toss Run: no loss or fumble |
 | Orbit Breakaway | 1/half | completed Screen: 25% chance of +8 yards |
 | Outlet Repeat | 1/drive | Screen first down keeps the card |
 | Downhill | every | Inside Run after an RB play +1 yard (+2 after a run) |
@@ -71,16 +69,36 @@ cornerbacks, safeties. Coach and special teams are separate from those slots.
 | Tempo Read | 1/drive | Option first down draws 1 |
 | Four-Minute Drill | every | leading in the 2nd half: Inside Run +10 seconds |
 | Pass Wall | 1/drive | completed Play-Action: rival D-line −8 power for the drive |
-| Hold the Front | 1/rival drive | Inside Run call ends a drive without a TD: keep it |
-| Force & Fold | every | Screen calls also stop Toss Runs |
 | Deep Lock | every | Deep calls cap rival catches at 8 yards |
 | Safety Blitz | every | 2nd/3rd-down pass vs an Option call: +10% incompletion, +2 on a catch |
 
-* Force & Fold, Deep Lock, Safety Blitz, and Hold the Front depend on the owner's own
-  defense call and stay in `scheme_keyed_defense` ([defense.md](defense.md)).
+* Deep Lock and Safety Blitz depend on the owner's own defense call and stay in
+  `scheme_keyed_defense` ([defense.md](defense.md)).
 * Every fired perk is recorded as a `FootballPerkActivation` on its event.
-* Bait & Jump's payoff and Keep Read are each limited to once per half (each overtime
-  round is its own half).
+
+Power perks (plan step 22C, 2026-12-12). Seven types kept their type and card IDs but
+swapped a hard-to-read perk for a plain power bonus, with a new name and stats (save
+format 12 renames old saves' players, [saves.md](saves.md)):
+
+| Type ID | Type / Perk | When | Power |
+|---|---|---|---|
+| `qb_oline_silent_count` | Clutch Passer / Closer | QB play with 2:00 or less left in the 1st or 2nd half (not overtime) | QB +5 |
+| `qb_wr_vertical_architect` | Slow Starter / Wakes Up Late | QB play | QB −3 in the 1st half, +5 in the 2nd half and overtime |
+| `rb_qb_option_keeper` | Momentum Back / Momentum | RB play | RB +1 for each earlier first down or TD on an RB play this game, up to +5 |
+| `wr_qb_route_technician` | Decoy Receiver / Decoy | WR play | the other contributor +5 |
+| `dline_lb_a_gap_plug` | Sprint Rusher / Fresh Legs | call that uses the DL, DL at 3+ bars | DL +5 |
+| `cb_s_trail_corner` | Captain Corner / Inspire | CB at 3+ bars | each other defender on the call +2 |
+| `cb_dline_force_corner` | Coaching Corner / Sideline Help | call that does not use the CB | both defenders +3 |
+
+* They add to the other perk power bonuses in `estimate_perk_inputs` (applied in
+  `football_matchup.py` before fatigue), for both teams. Conversions never trigger them.
+* "2:00 or less" includes exactly 2:00. Momentum counts non-reversed snaps of RB
+  families from the match events (`FootballPerkHistory.first_downs`), never a stored
+  counter. Bars come from `match_energy` ([energy.md](energy.md)).
+* Coaching Corner's base power is about 6 below the other CBs; Basic stays the weakest.
+* Fresh Legs, Inspire, and Sideline Help depend on which defenders the call uses, so
+  they are in `scheme_keyed_defense` and the blind estimate treats defenders as fully
+  rested.
 * Which callouts stay hidden: [defense.md](defense.md).
 
 ## Transfers (save format 8)
@@ -123,8 +141,8 @@ perk:
 | RB | Second Gear | 1/game | a clean Toss/Inside Run of 8+ yards breaks away |
 | WR | Spectacular Grab | 1/game | a 3rd/4th-down WR incompletion, not goal-to-go, is caught for at least the line to gain |
 | OL | Push the Pile | 1/half | on 3rd/4th and 4 or less, a short Option/Inside Run or completed Play-Action is spotted at the line |
-| DL | Wrecking Ball | 1/game | the rival's first 3rd/4th-down run is a tackle for loss; Keep Read still protects |
-| LB | Film Study | 1/game | the rival's first 3rd-down snap counts as stopped whatever the call, spent even when already stopped; Silent Count skips that snap |
+| DL | Wrecking Ball | 1/game | the rival's first 3rd/4th-down run is a tackle for loss |
+| LB | Film Study | 1/game | the rival's first 3rd-down snap counts as stopped whatever the call, spent even when already stopped |
 | CB | House Call | 1/game | the first interception is returned for a touchdown |
 | S | Angle Tackle | 1/half | a surviving rival breakaway is caught after 10 yards, at the 1 when closer |
 

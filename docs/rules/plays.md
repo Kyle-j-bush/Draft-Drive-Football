@@ -101,5 +101,5 @@ tries, kicks, and bonus cards are not snaps.
   tooltips, and every AI offensive choice (Standard's perk bonus, Hard's play
   score, the two-point card). Fourth-down choices never read it.
 * Preview notes keep only perks whose firing does not depend on the call.
-* Resolution and engine perk effects (the AI's own Hot Route included) use the real
+* Resolution and engine perk effects use the real
   call. AI defense (scheme choice, Green Dog) is unchanged by this.

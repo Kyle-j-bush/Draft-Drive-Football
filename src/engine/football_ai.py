@@ -183,9 +183,6 @@ class FootballAI(AIOffenseMixin, AIDefenseMixin, AIKickingMixin):
             margin = self._score_margin(state)
             if state.period >= 2 and margin in (-2, -1):
                 return FootballConversionAction.TWO_POINT
-            if self._keep_read_play(state) is not None:
-                # Keep Read makes a Play-Action try nearly certain: two beats one.
-                return FootballConversionAction.TWO_POINT
             return FootballConversionAction.EXTRA_POINT
 
         raise ValueError(f"AI cannot act while awaiting {awaited_action!r}.")

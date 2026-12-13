@@ -35,7 +35,7 @@ from src.ui.football_player_perks import POSITION_SHORT, limit_label, perk_card_
 from src.ui.football_match_perks import perk_status_for
 from src.ui.football_player_upgrade_details import stat_value
 from src.ui.football_shop_review import ShopReviewInteraction
-from src.ui.football_shop_roster import format_power
+from src.ui.stat_text import format_power, format_power_change
 from src.ui.player_art import draw_draft_player
 from src.ui.football_transfer_view import TIER_LABELS, draw_transfer_ribbon
 from src.ui.text import fit_text, wrap_text_lines
@@ -214,7 +214,7 @@ def _pending_badges(shop, position: FootballPosition) -> list[tuple[str, str]]:
     badges = []
     for stat, amount in totals.items():
         if stat is FootballUpgradeStat.POWER:
-            badges.append(("power", f"+{amount:g}"))
+            badges.append(("power", format_power_change(amount)))
         elif stat is FootballUpgradeStat.STAMINA:
             badges.append(("stamina", f"+{round(amount * 100, 4):g}%"))
         else:
@@ -321,7 +321,7 @@ def _stat_rows(surface: pygame.Surface, box: pygame.Rect, start, values, modifie
         top = first + index * step
         surface.blit(icon, icon.get_rect(midleft=(inner.left, top + line // 2)))
         blit_text(surface, small, label, color, box, midleft=(label_left, top + line // 2))
-        base_text = _draft_percentage(round(base, 8)) if percentage else f"{base:g}"
+        base_text = _draft_percentage(round(base, 8)) if percentage else format_power(base)
         pieces = [(base_text, MATCH_TEXT)]
         if modified:
             shown, shown_color = _comparison(current, base, lower_is_better=stat == "volatility",
@@ -642,7 +642,7 @@ def _scrolled_back(surface: pygame.Surface, box: pygame.Rect, rows: list[tuple],
 
 def _stat_amount(stat: FootballUpgradeStat, amount: float) -> tuple[str, str]:
     if stat is FootballUpgradeStat.POWER:
-        return "power", f"+{amount:g}"
+        return "power", format_power_change(amount)
     if stat is FootballUpgradeStat.STAMINA:
         return "stamina", f"+{round(amount * 100, 4):g}%"
     return "volatility", f"-{round(amount * 100, 4):g}%"

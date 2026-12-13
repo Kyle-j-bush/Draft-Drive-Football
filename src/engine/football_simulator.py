@@ -13,10 +13,8 @@ from typing import Any
 
 from src.engine.football import FootballCardCopy, FootballMatchState, FootballPerkActivation
 from src.engine.football_enums import (
-    DEFENSIVE_SCHEME_FAMILIES,
     DefensiveSchemeAction,
     FootballAwaitedAction,
-    FootballCardFamily,
     FootballCoinTossAction,
     FootballMatchStatus,
     FootballPerkDecision,
@@ -144,13 +142,11 @@ class FootballMatchSimulator(HandsMixin, BonusCardsMixin, KickingMixin, Conversi
     def _end_drive(
         self,
         offensive_side: FootballTeamSide,
-        scheme: DefensiveSchemeAction | None,
         *,
-        touchdown_scored: bool,
         redeal: bool,
         challengeable: bool = False,
-    ) -> list[FootballPerkActivation]:
-        """End-of-drive card work: Hold the Front, then both hands trimmed to 3 and 2.
+    ) -> None:
+        """End-of-drive card work: both hands trimmed to 3 and 2.
 
         Halftime and overtime redeal every hand instead, so they skip it. When
         the human's own drive ended on a play it may Challenge (a turnover, a
@@ -158,35 +154,14 @@ class FootballMatchSimulator(HandsMixin, BonusCardsMixin, KickingMixin, Conversi
         card so the prompt can follow.
         """
         if redeal:
-            return []
-        activations: list[FootballPerkActivation] = []
+            return
         defensive_side = _opponent(offensive_side)
-        entry = team_perks(self.state, defensive_side).get(FootballPlayerPerkKind.HOLD_THE_FRONT)
-        if (
-            entry is not None
-            and not touchdown_scored
-            and scheme is not None
-            and DEFENSIVE_SCHEME_FAMILIES[scheme] is FootballCardFamily.INSIDE_RUN
-        ):
-            copy_id = self._active_scheme_copy_id()
-            deck = self._deck_for(defensive_side, offensive=False)
-            card = next((card for card in deck.discard_pile if card.copy_id == copy_id), None)
-            if card is not None:
-                self._set_deck(defensive_side, offensive=False, deck=replace(
-                    deck,
-                    hand=deck.hand + (card,),
-                    discard_pile=tuple(other for other in deck.discard_pile if other != card),
-                ))
-                activations.append(FootballPerkActivation(
-                    FootballPlayerPerkKind.HOLD_THE_FRONT, defensive_side,
-                ))
         self._normalize_hand(
             offensive_side,
             offensive=True,
             keep_challenge=challengeable and offensive_side is FootballTeamSide.TEAM_A,
         )
         self._normalize_hand(defensive_side, offensive=False)
-        return activations
 
     def _active_scheme_copy_id(self) -> str | None:
         return active_scheme_copy_id(self.state)
@@ -423,17 +398,6 @@ class FootballMatchSimulator(HandsMixin, BonusCardsMixin, KickingMixin, Conversi
             perk_activations=tuple(activations),
         )
         self._cycle_played_card(defense, offensive=False, card=selected_card)
-        if FootballPlayerPerkKind.HOT_ROUTE in team_perks(self.state, offense):
-            swapped = self._hot_route(offense, selected_scheme)
-            if swapped:
-                event = self.state.match_events[-1]
-                events = self.state.match_events[:-1] + (replace(
-                    event,
-                    perk_activations=event.perk_activations + (
-                        FootballPerkActivation(FootballPlayerPerkKind.HOT_ROUTE, offense),
-                    ),
-                ),)
-                self.state = replace(self.state, match_events=events)
         return self.state
 
     def _finish_action(

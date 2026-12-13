@@ -53,17 +53,13 @@ from src.ui.football_ui_kit import (
 )
 from src.ui.player_art import player_head
 from src.ui.stat_icons import stat_icon
+from src.ui.stat_text import format_power
 
 # Geometry on the 1280x720 logical surface (shop content starts at x=20).
 STRIP_TOP = 84
 STRIP_HEIGHT = 68
 DEPTH_BUTTON_WIDTH = 108
 POWER_FLASH_MS = 800
-
-def format_power(value: float) -> str:
-    """Coached power to one decimal ("66", "52.2"), as the tiles and Depth Chart show it."""
-    return f"{round(value + 0.0, 1):g}"
-
 
 def tile_powers(shop: FootballShopState) -> dict[FootballPosition, tuple[float, float]]:
     """(coached power now, coached power next match) for every position."""

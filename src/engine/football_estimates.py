@@ -87,7 +87,6 @@ class FootballPlayEstimate:
     active_perks: frozenset[FootballCoachPerkKind] = frozenset()
     # Player perks that shaped this estimate (power, counters, yards, odds).
     player_perks: tuple[FootballPerkActivation, ...] = ()
-    keep_read: bool = False
     # A stopped pass is sacked before the throw with this chance (never on a 2-pt try).
     sack_probability: float = 0.0
     # Setups (docs/strategy-proposal.md §5) multiply the breakaway chance.
@@ -97,7 +96,7 @@ class FootballPlayEstimate:
         """(loss chance, breakaway chance) on a clean run or catch."""
         profile = FAMILY_PROFILES[self.family]
         stopped = self.matchup.scheme_matches_play
-        loss = 0.0 if self.keep_read else profile.loss_probability(stopped)
+        loss = profile.loss_probability(stopped)
         return loss, min(1.0 - loss, profile.breakaway_probability(stopped) * self.breakaway_scale)
 
     @property
@@ -169,7 +168,6 @@ def _play_risk_probabilities(
     incomplete_bonus: float = 0.0,
     turnover_bonus: float = 0.0,
     interception_risk_reduction: float = 0.0,
-    keep_read: bool = False,
 ) -> tuple[float, float]:
     """(incompletion, conditional turnover) chances from the family profile."""
     power_total = max(1.0, matchup.offense + matchup.defense)
@@ -179,8 +177,6 @@ def _play_risk_probabilities(
     stopped = matchup.scheme_matches_play
     stopped_turnover = profile.stopped_turnover if stopped else 0.0
     if family in RUN_FAMILIES:
-        if keep_read:
-            return 0.0, 0.0  # Keep Read: the Toss Run cannot fumble.
         fumble = (
             profile.fumble
             + defensive_edge * MATCHUP_TURNOVER_SENSITIVITY
@@ -452,7 +448,6 @@ def calculate_play_estimate(
         incomplete_bonus=incomplete_bonus + perk_inputs.incomplete + setup.incomplete,
         turnover_bonus=turnover_bonus + perk_inputs.interception,
         interception_risk_reduction=interception_risk_reduction,
-        keep_read=perk_inputs.keep_read,
     )
     return FootballPlayEstimate(
         matchup,
@@ -464,7 +459,6 @@ def calculate_play_estimate(
         interception_return_yards,
         active_perks,
         perk_inputs.activations,
-        perk_inputs.keep_read,
         sack_probability=(
             0.0 if is_conversion
             else FAMILY_PROFILES[offensive_family].sack_probability(matchup.scheme_matches_play)
@@ -578,6 +572,7 @@ def calculate_match_play_estimate(
         is_conversion=is_conversion,
         perk_inputs=estimate_perk_inputs(
             state, side, play, active_scheme, is_conversion=is_conversion,
+            rested_defense=rested_defense,
         ),
         offense_coach_upgrades=(
             state.team_a_coach_upgrades
@@ -605,7 +600,6 @@ class FootballBlindPlayEstimate:
     family: FootballCardFamily
     components: tuple[tuple[float, FootballPlayEstimate], ...]
     player_perks: tuple[FootballPerkActivation, ...] = ()
-    keep_read: bool = False
 
     def _average(self, value) -> float:
         return sum(weight * value(estimate) for weight, estimate in self.components)
@@ -706,7 +700,6 @@ def calculate_blind_play_estimate(
             activation for activation in first.player_perks
             if scheme_keyed_defense(activation) is None
         ),
-        keep_read=first.keep_read,
     )
 
 
@@ -722,7 +715,9 @@ def blind_player_perks(
     not depend on the call."""
     side = offense_side or state.possession
     scheme = defense_call_weights(state, _opponent(side))[0][0]
-    inputs = estimate_perk_inputs(state, side, play, scheme, is_conversion=is_conversion)
+    inputs = estimate_perk_inputs(
+        state, side, play, scheme, is_conversion=is_conversion, rested_defense=True,
+    )
     return tuple(
         activation for activation in inputs.activations
         if scheme_keyed_defense(activation) is None

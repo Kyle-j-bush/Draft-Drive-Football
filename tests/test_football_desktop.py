@@ -93,6 +93,7 @@ from src.ui.football_match_scoreboard import (
 )
 from src.ui.football_match_screen import FootballMatchScreen
 from src.ui.football_player_perks import limit_label, perk_card_line, perk_rules
+from src.ui.stat_text import format_power
 from src.ui.football_ui_kit import match_font, plain_font, text_audit
 from src.ui.layout import LOGICAL_SIZE
 from src.ui.style import SKIN_TONES, TEXT_16, YELLOW
@@ -433,7 +434,7 @@ def test_draft_card_stats_and_perks_are_visible_without_interaction_with_no_part
         assert not any("partner" in text.lower() or "+10%" in text for text in texts)
         if player_type.perk is not None:
             assert player_type.perk.name.upper() in texts
-        assert f"{candidate.player.power:g}" in texts
+        assert format_power(candidate.player.power) in texts
         assert football_player_draft_module._draft_percentage(candidate.player.volatility) in texts
         assert football_player_draft_module._draft_percentage(candidate.player.stamina) in texts
         labels = [drawn for text, drawn in card_text if text in ("POWER", "VOLATILITY", "STAMINA")]
@@ -882,7 +883,7 @@ def test_all_catalog_players_fit_standard_depth_chart(tmp_path: Path) -> None:
             assert screen.shop_review.depth_max_scroll == 0, player_type.name
 
     long_names = {
-        "Silent-Count Caller", "Slot Outlet", "Release Specialist", "Max Protector",
+        "Boundary Captain", "Slot Outlet", "Release Specialist", "Max Protector",
         "Rush Contain", "Robber Backer", "Underneath Bracket", "Robber Safety",
     }
     longest = {

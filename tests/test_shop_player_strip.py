@@ -27,11 +27,8 @@ from src.engine.football_shop_models import (
 )
 from src.engine.football_team_builder import PLAYER_DRAFT_ORDER
 from src.ui import football_depth_chart as depth_module, football_player_popup as popup_module
-from src.ui.football_shop_roster import (
-    POWER_FLASH_MS,
-    PositionTileButton,
-    format_power,
-)
+from src.ui.football_shop_roster import POWER_FLASH_MS, PositionTileButton
+from src.ui.stat_text import format_power
 from src.ui.football_shop_card_paint import ShopCardButton
 from src.ui.football_shop_view import BODY_TOP, FOOTER_TOP
 from src.ui.football_ui_kit import text_audit
@@ -180,7 +177,7 @@ def test_tile_power_matches_the_depth_chart(tmp_path: Path) -> None:
 
 def test_format_power_is_one_decimal() -> None:
     assert format_power(66) == "66"
-    assert format_power(52.25) == "52.2" or format_power(52.25) == "52.3"
+    assert format_power(52.25) == "52.3"
     assert format_power(66.99) == "67"
     assert format_power(63.8) == "63.8"
 

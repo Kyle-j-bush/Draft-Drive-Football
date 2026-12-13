@@ -9,7 +9,7 @@ Code: `football_clock.py`, `football_match_flow.py`, `football_simulator.py`,
 * Drives use football downs and first downs, not a fixed number of plays.
 * Regulation is two 720-second (12-minute) periods. A match saved with the old
   900-second halves keeps its clock; its next period starts at 720.
-* Halftime ends the drive: drive-scoped perk effects and charges end, per-half
+* Halftime ends the drive: drive-scoped perk effects end, per-half
   uses refresh, and hands are redealt. A touchdown conversion pending at the end
   of the half still resolves first.
 * Period 2 opens with a kickoff by the team that received the opening kickoff

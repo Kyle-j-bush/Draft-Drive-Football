@@ -75,22 +75,23 @@ _WORDING = {
                   f"{_clock(v['window_seconds'])} or less left in either half uses at most "
                   f"{_n(v['seconds'])} seconds. Every such play; regulation only.",
     ),
-    K.SHOT_SETUP: (
-        lambda v: f"Deep incompletion: next Deep this half {MINUS}{_pct(v['incompletion'])} incomplete",
-        lambda v: f"After your Deep Pass falls incomplete, your next Deep Pass this half gets "
-                  f"{MINUS}{_pct(v['incompletion'])} incompletion chance (8% floor). One charge; "
-                  "it clears at halftime, at each overtime round, or when used.",
+    K.WAKES_UP_LATE: (
+        lambda v: f"QB {MINUS}{_n(v['penalty'])} power in the 1st half, +{_n(v['power'])} in the 2nd and OT",
+        lambda v: f"Your QB gets {MINUS}{_n(v['penalty'])} power in the 1st half and "
+                  f"+{_n(v['power'])} power in the 2nd half and overtime, on every play it "
+                  "contributes to (Toss Run, Option, Deep). Not on two-point tries.",
     ),
     K.POCKET_PRESENCE: (
         lambda v: f"From snap {_n(v['from_snap'])} of a drive: QB +{_n(v['power'])} power",
         lambda v: f"On the {_ordinal(v['from_snap'])} and later snaps of a drive (not two-point "
                   f"tries), your QB gets +{_n(v['power'])} power. Lasts the rest of the drive.",
     ),
-    K.SILENT_COUNT: (
-        lambda v: "3rd/4th down when stopped: ignore it (1/half)",
-        lambda v: "On a 3rd- or 4th-down snap where the rival's defense call stops your play, the "
-                  "snap is treated as not stopped (no power, yardage, or risk penalty). "
-                  "Coach perks keyed to stopped plays still apply. Once per half.",
+    K.CLOSER: (
+        lambda v: f"Last {_clock(v['window_seconds'])} of each half: QB +{_n(v['power'])} power",
+        lambda v: f"With {_clock(v['window_seconds'])} or less left in the 1st half or the 2nd "
+                  f"half, your QB gets +{_n(v['power'])} power on every play it contributes to "
+                  "(Toss Run, Option, Deep). Regulation only: not in overtime or on two-point "
+                  "tries.",
     ),
     K.CHECKDOWN: (
         lambda v: f"After an incompletion: next RB play +{_n(v['yards'])} yards",
@@ -98,12 +99,12 @@ _WORDING = {
                   f"play (Toss Run, Inside Run, Screen) and not a turnover, it gains "
                   f"+{_yd(v['yards'])}. Next snap only.",
     ),
-    K.KEEP_READ: (
-        lambda v: "Toss Run on 3rd/4th or 2-pt: no loss or fumble (1/half)",
-        lambda v: "Your Toss Run on 3rd or 4th down, or as a two-point try, cannot lose yards "
-                  "on a tackle for loss and cannot fumble. Yards are otherwise unchanged. Once "
-                  "per half (each overtime round is its own half; a two-point try counts in its touchdown's "
-                  "half).",
+    K.MOMENTUM: (
+        lambda v: f"Each RB first down or TD: RB +{_n(v['power'])} power (up to +{_n(v['cap'])})",
+        lambda v: f"Each time a play your RB contributes to (Toss Run, Inside Run, Screen) earns "
+                  f"a first down or a touchdown, your RB gets +{_n(v['power'])} power for the rest "
+                  f"of the game, up to +{_n(v['cap'])}. Two-point tries and challenged plays "
+                  "don't count.",
     ),
     K.ORBIT_BREAKAWAY: (
         lambda v: f"Completed Screen: {_pct(v['chance'])} chance of +{_n(v['yards'])} yards (1/half)",
@@ -128,11 +129,11 @@ _WORDING = {
                   f"(including a tackle for loss), it gains exactly {_yd(v['yards'])}. This also "
                   "prevents a safety. Once per drive.",
     ),
-    K.HOT_ROUTE: (
-        lambda v: "Drive start: swap your weakest stopped card",
-        lambda v: "At your first offensive decision of each drive, if the rival's defense call "
-                  "stops a card in your hand, the stopped card with the lowest expected "
-                  "yards is discarded and replaced from your draw pile. Once per drive.",
+    K.DECOY: (
+        lambda v: f"WR plays: the other player on the play gets +{_n(v['power'])} power",
+        lambda v: f"On every play your WR contributes to (Screen, Play-Action, Deep), the other "
+                  f"player on the play (RB, O-line, or QB) gets +{_n(v['power'])} power. Not on "
+                  "two-point tries.",
     ),
     K.CONTESTED_CATCH: (
         lambda v: "Failed Deep pass: reroll the catch (1/game)",
@@ -195,11 +196,11 @@ _WORDING = {
                   f"moves {_yd(v['yards'])} upfield before the first snap; still 1st & 10. "
                   "Never in overtime.",
     ),
-    K.HOLD_THE_FRONT: (
-        lambda v: "Inside Run call ends a drive without a TD: keep it",
-        lambda v: "When a rival drive against your Inside Run defense call ends without a "
-                  "touchdown, that card returns from your discard pile to your hand. The end-of-"
-                  "drive hand trim can still discard it. Once per rival drive.",
+    K.FRESH_LEGS: (
+        lambda v: f"D-line +{_n(v['power'])} power while it has {_n(v['bars'])}+ energy bars",
+        lambda v: f"While your D-line has {_n(v['bars'])} or more energy bars, it gets "
+                  f"+{_n(v['power'])} power whenever it is in your defense call (Option, Inside "
+                  "Run, or Screen call). Every such snap.",
     ),
     K.EDGE_SET: (
         lambda v: f"Rival's first snap of each drive: D-line +{_n(v['power'])} power",
@@ -269,11 +270,11 @@ _WORDING = {
         lambda v: f"While you lead in the second half, each completed rival pass uses "
                   f"+{_n(v['seconds'])} seconds of clock. Every such play.",
     ),
-    K.FORCE_AND_FOLD: (
-        lambda v: "Your Screen defenses also stop Toss Runs",
-        lambda v: "A rival Toss Run against your Screen-family defense call counts as stopped: "
-                  "defense power ×1.12, offense ×0.96, −0.5 yards, more lost yardage, +0.5% "
-                  "fumble chance, and half the breakaway chance. Every such snap.",
+    K.SIDELINE_HELP: (
+        lambda v: f"Calls without your CB: both defenders +{_n(v['power'])} power",
+        lambda v: f"On a rival snap where your cornerbacks are not in your defense call "
+                  f"(Option, Inside Run, or Play-Action call), both players in the call get "
+                  f"+{_n(v['power'])} power. Every such snap.",
     ),
     K.NICKEL_LOCK: (
         lambda v: f"3rd down vs your CB scheme: CB +{_n(v['power'])} power",
@@ -292,12 +293,11 @@ _WORDING = {
                   f"most {_yd(v['cap'])} (after any offensive bonus, breakaways included). "
                   "Every such snap.",
     ),
-    K.BAIT_AND_JUMP: (
-        lambda v: f"Allow a Deep catch: next rival Deep +{_pct(v['interception'])} INT (1/half)",
-        lambda v: f"When the rival completes a Deep Pass against you, its next Deep Pass this "
-                  f"game gets +{_pct(v['interception'])} interception chance. One charge, "
-                  "renewed by each allowed Deep catch; it survives halftime. The bonus "
-                  "applies at most once per half (each overtime round is its own half).",
+    K.INSPIRE: (
+        lambda v: f"While CB has {_n(v['bars'])}+ bars: other defenders +{_n(v['power'])} power",
+        lambda v: f"While your cornerbacks have {_n(v['bars'])} or more energy bars, every other "
+                  f"defensive player gets +{_n(v['power'])} power when they are in your defense "
+                  "call. Every such snap.",
     ),
     K.LAST_LINE: (
         lambda v: f"Rival TD from {_n(v['distance'])}+ yds out: stopped at the 1 (1/game)",
@@ -364,14 +364,14 @@ _WORDING = {
     K.WRECKING_BALL: (
         lambda v: "Rival's 3rd/4th-down run: tackled for a loss (1/game)",
         lambda v: "The rival's first run (Toss Run, Option, or Inside Run) on 3rd or 4th down "
-                  "that isn't fumbled is a tackle for loss, whatever your defense call. Keep "
-                  "Read still protects a Toss Run. Not on two-point tries. Once per game.",
+                  "that isn't fumbled is a tackle for loss, whatever your defense call. Not on "
+                  "two-point tries. Once per game.",
     ),
     K.FILM_STUDY: (
         lambda v: "Rival's first 3rd-down snap of the game is stopped",
         lambda v: "The rival's first 3rd-down snap of the game counts as stopped by your "
                   "defense call, whatever you called (it is used even if your call already "
-                  "stopped it). Silent Count can't cancel it. Once per game.",
+                  "stopped it). Once per game.",
     ),
     K.HOUSE_CALL: (
         lambda v: "Your first interception of the game is a pick-six",
@@ -390,7 +390,16 @@ _LIMIT_LABELS = {
     FootballPerkLimit.DRIVE: "1/DRIVE",
     FootballPerkLimit.HALF: "1/HALF",
     FootballPerkLimit.GAME: "1/GAME",
-    FootballPerkLimit.CHARGE: "CHARGE",
+}
+# Short tags for always-on perks whose trigger fits in a few words.
+_TAGS = {
+    K.CLOSER: lambda v: f"LAST {_clock(v['window_seconds'])}",
+    K.WAKES_UP_LATE: lambda v: "2ND HALF",
+    K.MOMENTUM: lambda v: f"UP TO +{_n(v['cap'])}",
+    K.DECOY: lambda v: "WR PLAYS",
+    K.FRESH_LEGS: lambda v: f"{_n(v['bars'])}+ BARS",
+    K.INSPIRE: lambda v: f"{_n(v['bars'])}+ BARS",
+    K.SIDELINE_HELP: lambda v: "SIDELINE",
 }
 
 
@@ -405,8 +414,17 @@ def perk_rules(perk: FootballPlayerPerk) -> str:
 
 
 def limit_label(perk: FootballPlayerPerk) -> str | None:
-    """'1/DRIVE', '1/HALF', '1/GAME', or 'CHARGE' for limited perks."""
+    """'1/DRIVE', '1/HALF', or '1/GAME' for limited perks, or a short tag
+    ('LAST 2:00', '3+ BARS') for the always-on perks that have one."""
+    tag = _TAGS.get(perk.kind)
+    if tag is not None:
+        return tag(perk.values)
     return _LIMIT_LABELS.get(perk.limit)
+
+
+def momentum_bonus_text(bonus: float) -> str:
+    """Momentum's current bonus during a game: '+3' (or '+0')."""
+    return f"+{_n(bonus)}"
 
 
 def activation_result(activation: FootballPerkActivation) -> str:
@@ -427,19 +445,25 @@ def activation_result(activation: FootballPerkActivation) -> str:
                 else f"RIVAL DL {MINUS}{_n(perk.value('power'))} THIS DRIVE")
     if kind is K.CAPTAINS_ADJUSTMENT:
         return f"LB +{_n(perk.value('power'))} REST OF DRIVE"
+    if kind in (K.CLOSER, K.WAKES_UP_LATE, K.MOMENTUM):
+        owner = "RB" if kind is K.MOMENTUM else "QB"
+        sign = MINUS if value < 0 else "+"
+        return f"{owner} {sign}{_n(abs(value))} POWER"
+    if kind is K.FRESH_LEGS:
+        return f"DL +{_n(value)} POWER"
+    if kind is K.DECOY:
+        return f"TEAMMATE +{_n(value)} POWER"
+    if kind in (K.INSPIRE, K.SIDELINE_HELP):
+        return f"{'OTHERS' if kind is K.INSPIRE else 'DEFENDERS'} +{_n(value)} POWER"
     text = {
         K.MESH_READ: lambda: "PULLED A PLAY-ACTION",
         K.OPTION_LEDGER: lambda: f"DREW {_n(value)}",
         K.HURRY_UP_CAPTAIN: lambda: f"CLOCK {_n(value)}s",
-        K.SHOT_SETUP: lambda: f"{MINUS}{_pct(perk.value('incompletion'))} INCOMPLETE",
-        K.SILENT_COUNT: lambda: "STOP IGNORED",
         K.CHECKDOWN: lambda: f"+{_n(value)} YDS",
-        K.KEEP_READ: lambda: "NO INC / INT ROLL",
         K.ORBIT_BREAKAWAY: lambda: f"+{_n(value)} YDS",
         K.OUTLET_REPEAT: lambda: "CARD KEPT",
         K.DOWNHILL: lambda: f"+{_n(value)} YDS",
         K.FALL_FORWARD: lambda: "+1 YARD FLOOR",
-        K.HOT_ROUTE: lambda: "SWAPPED A CARD",
         K.CONTESTED_CATCH: lambda: "REROLL: CAUGHT" if value > 0 else "REROLL: NO CATCH",
         K.MOVE_THE_STICKS: lambda: "FIRST DOWN",
         K.PYLON_REACH: lambda: "TD",
@@ -448,7 +472,6 @@ def activation_result(activation: FootballPerkActivation) -> str:
         K.TEMPO_READ: lambda: f"DREW {_n(value)}",
         K.FOUR_MINUTE_DRILL: lambda: f"+{_n(value)}s CLOCK",
         K.BREATHING_ROOM: lambda: f"+{_n(value)} YDS FIELD",
-        K.HOLD_THE_FRONT: lambda: "SCHEME KEPT",
         K.CONTAIN: lambda: f"CAPPED AT {_n(perk.value('cap'))}",
         K.COLLAPSE: lambda: "RIVAL PLAY SWAPPED",
         K.KICK_RUSH: lambda: "BLOCKED",
@@ -459,10 +482,8 @@ def activation_result(activation: FootballPerkActivation) -> str:
         K.SHORT_FIELD: lambda: f"+{_n(value)} YDS FIELD",
         K.GREEN_DOG: lambda: "SCHEME SWAPPED",
         K.KEEP_IT_INBOUNDS: lambda: f"+{_n(value)}s CLOCK",
-        K.FORCE_AND_FOLD: lambda: "RUN STOPPED",
         K.BRACKET: lambda: "RIVAL DISCARDS",
         K.DEEP_LOCK: lambda: f"CAPPED AT {_n(perk.value('cap'))}",
-        K.BAIT_AND_JUMP: lambda: f"+{_pct(perk.value('interception'))} INT",
         K.LAST_LINE: lambda: "STOPPED AT THE 1",
         K.SAFETY_BLITZ: lambda: f"+{_pct(perk.value('incompletion'))} INC",
         K.TIP_DRILL: lambda: "INT",
@@ -514,14 +535,14 @@ def activation_preview_note(activation: FootballPerkActivation) -> str:
         return f"+{_n(activation.value)} yd {name}"
     if kind is K.SAFETY_BLITZ:
         return f"+{_pct(perk.value('incompletion'))} inc {name}"
-    if kind is K.SHOT_SETUP:
-        return f"{MINUS}{_pct(perk.value('incompletion'))} inc {name}"
-    if kind is K.BAIT_AND_JUMP:
-        return f"+{_pct(perk.value('interception'))} INT {name}"
-    if kind is K.KEEP_READ:
-        return f"No inc/INT {name}"
-    if kind is K.SILENT_COUNT:
-        return f"Not stopped {name}"
-    if kind in (K.FORCE_AND_FOLD, K.FILM_STUDY):
+    if kind in (K.CLOSER, K.WAKES_UP_LATE, K.MOMENTUM):
+        sign = MINUS if activation.value < 0 else "+"
+        owner = "RB" if kind is K.MOMENTUM else "QB"
+        return f"{sign}{_n(abs(activation.value))} {owner} {name}"
+    if kind is K.FRESH_LEGS:
+        return f"+{_n(activation.value)} DL {name}"
+    if kind in (K.DECOY, K.INSPIRE, K.SIDELINE_HELP):
+        return f"+{_n(activation.value)} {name}"
+    if kind is K.FILM_STUDY:
         return f"Stopped {name}"
     return name

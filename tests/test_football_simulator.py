@@ -313,11 +313,15 @@ _TYPE_PREFIX = {
 
 def _old_partner_type(position: FootballPosition, partner: FootballPosition, skip=frozenset()):
     """A specialist that used to partner with ``partner`` (its type ID still names the
-    pair, e.g. ``qb_rb_mesh_reader``)."""
+    pair, e.g. ``qb_rb_mesh_reader``), or the position's Basic when every such
+    specialist is in ``skip`` (the D-line's LB pair: Fresh Legs and Edge Set)."""
     prefix = f"{_TYPE_PREFIX[position]}_{_TYPE_PREFIX[partner]}_"
     return next(
-        item for item in player_types_for_position(position)
-        if item.type_id.startswith(prefix) and item.perk.kind.value not in skip
+        (
+            item for item in player_types_for_position(position)
+            if item.type_id.startswith(prefix) and item.perk.kind.value not in skip
+        ),
+        next(item for item in player_types_for_position(position) if not item.specialist),
     )
 
 
@@ -330,7 +334,10 @@ def _roster_with_mutual_partners(
     players = dict(_roster(team_name, power=PLAYER_BASE_POWER, stamina=1.0).players)
     # Specialists whose perks change a first-down, first-snap matchup are skipped so
     # these tests measure only the coach modifiers.
-    noisy = {"downhill_fill", "motion_jump", "edge_set", "force_and_fold", "hot_route"}
+    noisy = {
+        "downhill_fill", "motion_jump", "edge_set", "wakes_up_late", "decoy", "fresh_legs",
+        "inspire", "sideline_help",
+    }
     for position, partner in (positions, positions[::-1]):
         player_type = _old_partner_type(position, partner, noisy)
         players[position] = player_from_type(

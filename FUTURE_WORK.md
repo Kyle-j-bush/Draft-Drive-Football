@@ -151,10 +151,27 @@ tests, and a real-window check. Values are first guesses; step 23 tunes them.
     test fixtures). Rules in [docs/rules/perks.md](docs/rules/perks.md) and
     [docs/rules/ai.md](docs/rules/ai.md). Left over: step 23 retunes power
     without the +10%; 22C can replace any perk that still reads badly.
-22C. [ ] Replace the hardest-to-read player perks (large; after 22B). Rank
-    today's perks by how hard they are to read; the user picks which go. The
-    7 new in-game perks replace them on existing player types, with base
-    stats to match.
+22C. [x] Replace the hardest-to-read player perks (2026-12-12). Rank
+    today's perks by how hard they are to read; the user picked Silent Count,
+    Shot Setup, Keep Read, Hot Route, Hold the Front, Bait & Jump, and Force &
+    Fold. The 7 new in-game perks replace them on those player types (IDs
+    kept, names changed), with base stats to match. Done: Closer (Clutch
+    Passer), Wakes Up Late (Slow Starter), Momentum (Momentum Back), Decoy
+    (Decoy Receiver), Fresh Legs (Sprint Rusher), Inspire (Captain Corner),
+    and Sideline Help (Coaching Corner, base power about 6 below the other
+    CBs) are plain power bonuses in `estimate_perk_inputs`; the old mechanics
+    (the charge limit, Keep Read's protection, Hot Route's swap, Hold the
+    Front's kept card, Force & Fold's extra stop) are gone. Fresh Legs,
+    Inspire, and Sideline Help are call-keyed and hidden on the rival; the
+    blind estimate treats defenders as rested. The AI drafts them by family
+    fit and values Rare Transfers by `PERK_POWER`. Save format 12 drops the
+    removed kinds from saved activations and renames old type names. Greedy
+    stand-in win rates (40 runs, same seeds) before -> after: Easy 0.698 ->
+    0.665, Standard 0.535 -> 0.519, Hard 0.456 -> 0.440 (within about 1.5
+    standard errors). Rules in [docs/rules/perks.md](docs/rules/perks.md).
+    Left over: step 23 tunes the new values (first guesses: +5/-3/+1 up to
+    +5/+5/+5/+2/+3) and the `PERK_POWER` worths; Inspire and Decoy fire most
+    (about 27 and 19 times a carrying game).
 22D. [ ] Easy card cycles: 36 new plays and defense calls (large, repetitive).
     One for each family: later downs, two-minute, red-zone, and comeback
     plays; strong early in the drive and 3rd-down calls.

@@ -36,30 +36,12 @@ from src.engine.football_estimates import (
     current_drive_events,
 )
 from src.engine.football_fatigue import FULL_BARS, team_energy
-from src.engine.football_perk_context import perk_history, team_perks
+from src.engine.football_perk_context import team_perks
 from src.engine.football_setups import drive_snap_families, setup_effect
 
 
 class AIOffenseMixin:
     """Offensive play, conversion-card, and bonus-card choices for ``FootballAI``."""
-
-    def _keep_read_play(self, state: FootballMatchState) -> str | None:
-        """A Toss Run card copy when this AI's unused Keep Read covers the try."""
-        if (
-            state.awaited_action is not FootballAwaitedAction.CONVERSION
-            or FootballPlayerPerkKind.KEEP_READ not in team_perks(state, self.team_side)
-            or perk_history(state).used(FootballPlayerPerkKind.KEEP_READ, self.team_side, "half")
-        ):
-            return None
-        deck = self._deck_for_state(state, offensive=True)
-        return next(
-            (
-                card.copy_id for card in deck.hand
-                if card.card_id in OFFENSIVE_PLAY_CATALOG
-                and OFFENSIVE_PLAY_CATALOG[card.card_id].family is FootballCardFamily.TOSS_RUN
-            ),
-            None,
-        )
 
     def _hand_plays(self, state: FootballMatchState) -> tuple[OffensivePlayAction, ...]:
         deck = self._deck_for_state(state, offensive=True)
@@ -79,9 +61,6 @@ class AIOffenseMixin:
         plays = self._hand_plays(state)
         if not plays:
             return None
-        keep_read = self._keep_read_play(state)
-        if keep_read is not None:
-            return keep_read
         play = (
             self._rng.choice(plays)
             if self.difficulty is FootballAIDifficulty.EASY
@@ -281,9 +260,12 @@ class AIOffenseMixin:
             state, play, offense_side=self.team_side,
             is_conversion=state.awaited_action is FootballAwaitedAction.CONVERSION,
         )
+        # A perk that lowers power (Wakes Up Late in the 1st half) counts against.
+        late = FootballPlayerPerkKind.WAKES_UP_LATE
         return 0.3 * sum(
-            activation.team is self.team_side and not activation.applied
+            -1 if activation.kind is late and activation.value < 0 else 1
             for activation in player_perks
+            if activation.team is self.team_side and not activation.applied
         )
 
     def _situational_play_score(

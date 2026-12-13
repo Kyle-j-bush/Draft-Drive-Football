@@ -12,6 +12,7 @@ from collections.abc import Callable
 import pygame
 
 from src.ui import pixel
+from src.ui.stat_text import format_power
 from src.ui.style import (
     TRANSFER_STAT_ARROW,
     RADIUS_4,
@@ -140,7 +141,7 @@ def stat_arrow(before: float, after: float, lower_is_better: bool = False) -> py
 def stat_rows(current: FootballPlayer, incoming: FootballPlayer) -> tuple[tuple[str, str, pygame.Color], ...]:
     """(label, 'before -> after', color) for power, volatility, and stamina."""
     return (
-        ("Power", f"{current.power:g} -> {incoming.power:g}", stat_arrow(current.power, incoming.power)),
+        ("Power", f"{format_power(current.power)} -> {format_power(incoming.power)}", stat_arrow(current.power, incoming.power)),
         ("Volatility", f"{current.volatility * 100:.0f}% -> {incoming.volatility * 100:.0f}%",
          stat_arrow(current.volatility, incoming.volatility, lower_is_better=True)),
         ("Stamina", f"{current.stamina * 100:.0f}% -> {incoming.stamina * 100:.0f}%",

@@ -51,6 +51,7 @@ from src.ui.football_ui_kit import (
     plain_font,
     rarity_color,
 )
+from src.ui.stat_text import format_power
 from src.ui.style import (
     MATCH_DANGER,
     MATCH_DIM,
@@ -283,7 +284,7 @@ class ShopCardPaintMixin:
         if incoming is not None:
             current = shop.roster.players[transfer.position]
             values = (
-                ("power", f"{incoming.power:g}", current.power, incoming.power, False),
+                ("power", format_power(incoming.power), current.power, incoming.power, False),
                 ("volatility", f"{incoming.volatility * 100:.0f}%", current.volatility,
                  incoming.volatility, True),
                 ("stamina", f"{incoming.stamina * 100:.0f}%", current.stamina, incoming.stamina, False),

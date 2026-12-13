@@ -134,6 +134,15 @@ before. 22C's ranking can replace any of them that still reads badly.
 - The two card upgrades are sold in Plays & Schemes like Remove 1 Card: buy, then pick
   the card in the Playbook.
 - Rivals use and buy everything the human can.
+- 22C values (2026-12-12): wakes up late is -3 power in the 1st half and +5 in the 2nd
+  half and overtime; "fresh" (strong when fresh, inspires the unit) means 3 or more
+  energy bars; the sideline player has about 6 less power than the position's other
+  specialists (still above Basic). The 7 replaced perks (picked 2026-12-12): Silent
+  Count (QB) -> Closer; Shot Setup (QB) -> Wakes up late; Keep Read (RB) -> Grows with
+  every first down; Hot Route (WR) -> Boosts whoever plays next to them; Hold the Front
+  (DL) -> Strong when fresh; Bait & Jump (CB) -> Inspires the unit; Force & Fold (CB) ->
+  Helps from the sideline. Runners-up for later: Pass Wall, Green Dog, Bracket, Mesh
+  Read, Downhill.
 
 ## Work plan (plan steps 22A-22G in FUTURE_WORK.md, then step 23)
 

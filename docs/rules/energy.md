@@ -33,7 +33,9 @@ saved (no format bump).
   missing means fresh.
 * The coach stamina upgrades raise effective stamina (capped at 1.0).
 * Resolution uses everyone's real energy. The blind estimate (`rested_defense=True`)
-  uses the offense's real energy and treats the defenders as fully rested.
+  uses the offense's real energy and treats the defenders as fully rested, so Fresh
+  Legs and Inspire always count as 3+ bars there.
+* Fresh Legs and Inspire read their owner's real bars (3 or more; 2½ is not enough).
 
 ## What the human sees
 

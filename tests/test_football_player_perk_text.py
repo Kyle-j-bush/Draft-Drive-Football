@@ -68,8 +68,47 @@ def test_limit_tags_and_no_partner_wording() -> None:
     for item in SPECIALISTS:
         text = perk_card_line(item.perk) + " " + perk_rules(item.perk)
         assert "partner" not in text.lower() and "WITH " not in text
-    assert limit_label(player_perk(FootballPlayerPerkKind.SHOT_SETUP)) == "CHARGE"
     assert player_perk(FootballPlayerPerkKind.CONTAIN).limit is FootballPerkLimit.EVERY
+    assert limit_label(player_perk(FootballPlayerPerkKind.CONTAIN)) is None
+
+
+# Plan step 22C: the seven power perks, their types' new names, and their tags.
+NEW_PERKS = {
+    FootballPlayerPerkKind.CLOSER: ("qb_oline_silent_count", "Clutch Passer", "Closer", "LAST 2:00"),
+    FootballPlayerPerkKind.WAKES_UP_LATE: (
+        "qb_wr_vertical_architect", "Slow Starter", "Wakes Up Late", "2ND HALF",
+    ),
+    FootballPlayerPerkKind.MOMENTUM: ("rb_qb_option_keeper", "Momentum Back", "Momentum", "UP TO +5"),
+    FootballPlayerPerkKind.DECOY: ("wr_qb_route_technician", "Decoy Receiver", "Decoy", "WR PLAYS"),
+    FootballPlayerPerkKind.FRESH_LEGS: ("dline_lb_a_gap_plug", "Sprint Rusher", "Fresh Legs", "3+ BARS"),
+    FootballPlayerPerkKind.INSPIRE: ("cb_s_trail_corner", "Captain Corner", "Inspire", "3+ BARS"),
+    FootballPlayerPerkKind.SIDELINE_HELP: (
+        "cb_dline_force_corner", "Coaching Corner", "Sideline Help", "SIDELINE",
+    ),
+}
+
+
+def test_new_perks_keep_type_ids_with_new_names_and_tags() -> None:
+    from src.ui.football_player_perks import activation_log_text, activation_result
+
+    for kind, (type_id, name, perk_name, tag) in NEW_PERKS.items():
+        player_type = PLAYER_TYPES_BY_ID[type_id]
+        assert player_type.name == name and player_type.perk.kind is kind
+        assert player_type.perk.name == perk_name
+        assert limit_label(player_type.perk) == tag
+        line = perk_card_line(player_type.perk)
+        assert len(line) <= 60
+        for text in (line, perk_rules(player_type.perk)):
+            assert "partner" not in text.lower() and "stamina" not in text.lower()
+        activation = FootballPerkActivation(kind, FootballTeamSide.TEAM_A, 3.0)
+        assert activation_result(activation).endswith("POWER")
+        assert activation_log_text(activation).startswith(f"{perk_name} (")
+    assert "Last 2:00 of each half" in perk_card_line(player_perk(FootballPlayerPerkKind.CLOSER))
+    late = FootballPerkActivation(FootballPlayerPerkKind.WAKES_UP_LATE, FootballTeamSide.TEAM_A, -3.0)
+    assert activation_callout(late) == "WAKES UP LATE · Slow Starter · QB −3 POWER"
+    assert activation_preview_note(late) == "−3 QB Wakes Up Late"
+    grown = FootballPerkActivation(FootballPlayerPerkKind.MOMENTUM, FootballTeamSide.TEAM_A, 3.0)
+    assert activation_callout(grown) == "MOMENTUM · Momentum Back · RB +3 POWER"
 
 
 def test_callout_and_preview_note_text() -> None:

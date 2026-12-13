@@ -23,7 +23,7 @@ from typing import Any
 
 from src.engine.save_data import UnsupportedSave
 
-CURRENT_SCHEMA_VERSION = 11
+CURRENT_SCHEMA_VERSION = 12
 
 Migration = Callable[[dict[str, Any]], dict[str, Any]]
 
@@ -487,11 +487,91 @@ def _migrate_10_to_11(payload: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
+# The seven perk kinds plan step 22C removed, and the new default names of the
+# player types (same ids) that carried them; literal so this step never changes.
+_V12_REMOVED_PERKS = frozenset((
+    "silent_count", "shot_setup", "keep_read", "hot_route", "hold_the_front",
+    "bait_and_jump", "force_and_fold",
+))
+_V12_RENAMED_TYPES = {
+    "qb_oline_silent_count": ("Silent-Count Caller", "Clutch Passer"),
+    "qb_wr_vertical_architect": ("Vertical Architect", "Slow Starter"),
+    "rb_qb_option_keeper": ("Toss Keeper", "Momentum Back"),
+    "wr_qb_route_technician": ("Route Technician", "Decoy Receiver"),
+    "dline_lb_a_gap_plug": ("A-Gap Plug", "Sprint Rusher"),
+    "cb_s_trail_corner": ("Trail Corner", "Captain Corner"),
+    "cb_dline_force_corner": ("Force Corner", "Coaching Corner"),
+}
+
+
+def _v12_activations(container: Any) -> None:
+    activations = container.get("perk_activations") if isinstance(container, dict) else None
+    if isinstance(activations, list):
+        kept = [
+            item for item in activations
+            if not (isinstance(item, list) and item and item[0] in _V12_REMOVED_PERKS)
+        ]
+        if kept:
+            container["perk_activations"] = kept
+        else:
+            del container["perk_activations"]  # saved only while non-empty
+
+
+def _v12_rename(value: Any) -> None:
+    """Every saved player (rosters, drafted players, prospects) of a renamed type
+    whose name is still its type's old default ('Route Technician', or a rival's
+    'Embers Route Technician') takes the new default."""
+    if isinstance(value, list):
+        for item in value:
+            _v12_rename(item)
+        return
+    if not isinstance(value, dict):
+        return
+    renamed = _V12_RENAMED_TYPES.get(value.get("player_type_id"))
+    name = value.get("name")
+    if renamed is not None and isinstance(name, str):
+        old, new = renamed
+        if name == old:
+            value["name"] = new
+        elif name.endswith(f" {old}"):
+            value["name"] = name[: -len(old)] + new
+    for item in value.values():
+        _v12_rename(item)
+
+
+def _migrate_11_to_12(payload: dict[str, Any]) -> dict[str, Any]:
+    """Seven player perks replaced (version 12, plan step 22C).
+
+    The seven player types keep their ids, so a saved player simply carries the
+    new perk. Saved match events (the live match and the Challenge snapshot) drop
+    activations of the removed perk kinds: nothing reads them any more (their
+    limits and charges are gone), and the new perks read only the clock, energy,
+    and first downs, all rebuilt from the events. Players still named after their
+    type's old name get the new one.
+    """
+    run = payload.get("run")
+    if not isinstance(run, dict):
+        return payload
+    simulator = run.get("simulator")
+    if isinstance(simulator, dict):
+        for key in ("state", "challenge_snapshot"):
+            match = simulator.get(key)
+            events = match.get("match_events") if isinstance(match, dict) else None
+            if not isinstance(events, list):
+                continue
+            for event in events:
+                _v12_activations(event)
+                if isinstance(event, dict):
+                    _v12_activations(event.get("play_result"))
+    _v12_rename(run)
+    return payload
+
+
 # schema_version N -> function returning the payload at N + 1.
 MIGRATIONS: MutableMapping[int, Migration] = {
     1: _migrate_1_to_2, 2: _migrate_2_to_3, 3: _migrate_3_to_4, 4: _migrate_4_to_5,
     5: _migrate_5_to_6, 6: _migrate_6_to_7, 7: _migrate_7_to_8,
-    8: _migrate_8_to_9, 9: _migrate_9_to_10, 10: _migrate_10_to_11,
+    8: _migrate_8_to_9, 9: _migrate_9_to_10, 10: _migrate_10_to_11, 11: _migrate_11_to_12,
 }
 
 

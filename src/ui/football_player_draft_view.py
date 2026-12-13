@@ -32,6 +32,7 @@ from src.ui.style import (
     DRAFT_CARD_GAP,
     DRAFT_HEADING_STACK_GAP,
     DRAFT_ROW_GAP,
+    MATCH_GOLD,
     MATCH_GOOD,
     MATCH_INK,
     MATCH_MUTED,
@@ -78,6 +79,7 @@ from src.ui.football_ui_kit import (
 )
 from src.ui.player_art import draw_draft_player
 from src.ui.stat_icons import stat_icon
+from src.ui.stat_text import format_power
 from src.ui.theme import Theme
 from src.ui.widgets import Button
 
@@ -120,11 +122,6 @@ def modifier_color(value: float) -> pygame.Color:
     return MODIFIER_POSITIVE if value > 0 else MODIFIER_NEGATIVE if value < 0 else MODIFIER_NEUTRAL
 
 
-def power_text(value: float) -> str:
-    """Power as the Depth Chart displays it (8-decimal rounding, no trailing zeros)."""
-    return f"{round(value, 8):g}"
-
-
 def position_coach_modifier(builder: FootballTeamBuilderState, position: FootballPosition) -> float:
     """The selected staff's modifier for ``position`` (offense coach for offense, else defense)."""
     pair = builder.selected_coach_pair
@@ -159,7 +156,7 @@ def tracker_row(builder: FootballTeamBuilderState, position: FootballPosition) -
         return TrackerRow(position, modifier, modifier_text(modifier), status)
     return TrackerRow(
         position, modifier, modifier_text(modifier), "drafted", drafted.name,
-        power_text(draft_coached_power(builder, drafted)),
+        format_power(draft_coached_power(builder, drafted)),
     )
 
 
@@ -407,7 +404,7 @@ class FootballPlayerDraftView:
         pygame.draw.rect(surface, GREEN_DK if modifier > 0 else RED_DK if modifier < 0 else PANEL_HI, layout.tag)
         blit_text(surface, small, layout.tag_text, MATCH_TEXT, box, center=layout.tag.center)
         for text, color, rect in layout.numbers:
-            blit_text(surface, font, text, color, box, topleft=rect.topleft)
+            blit_text(surface, layout.number_font, text, color, box, topleft=rect.topleft)
         if layout.arrow is not None:
             _draw_arrow(surface, layout.arrow.left, layout.arrow.centery, MATCH_MUTED)
         # Volatility and stamina: a pixel bar and the value.
@@ -468,6 +465,7 @@ class StatBoxLayout:
     tag_text: str
     tag: pygame.Rect
     numbers: tuple[tuple[str, pygame.Color, pygame.Rect], ...]  # base, (coached)
+    number_font: pygame.font.Font  # the narrow font when the plain one would crowd the tag
     arrow: pygame.Rect | None
     bar_values: tuple[tuple[float, float, pygame.Color], ...]
     bars: tuple[pygame.Rect, pygame.Rect]
@@ -492,23 +490,30 @@ def stat_box_layout(box: pygame.Rect, player: FootballPlayer, builder: FootballT
                         for (_stat, label, _color), top in zip(stats, rows))
 
     modifier = position_coach_modifier(builder, player.position)
-    base = f"{player.power:g}"
-    coached = power_text(draft_coached_power(builder, player))
-    numbers: list[tuple[str, pygame.Color, pygame.Rect]] = []
-    arrow = None
-    right = inner.right
-    if coached != base:
-        rect = pygame.Rect((0, rows[0]), font.size(coached))
-        rect.right = right
-        numbers.append((coached, modifier_color(modifier), rect))
-        arrow = pygame.Rect(rect.left - 16, rows[0] + line // 2 - 4, 12, 8)
-        right = arrow.left - 4
-    rect = pygame.Rect((0, rows[0]), font.size(base))
-    rect.right = right
-    numbers.insert(0, (base, MATCH_TEXT, rect))
+    base = format_power(player.power)
+    coached = format_power(draft_coached_power(builder, player))
     tag_text = f"{modifier_text(modifier)} COACH"
-    tag = pygame.Rect(0, 0, small.size(tag_text)[0] + 8, line)
-    tag.midright = (rect.left - 6, rows[0] + line // 2)
+    # Power's numbers use the plain font, or the narrow one when a decimal base and
+    # coached power would push the coach tag into the POWER label.
+    for number_font in (font, small):
+        numbers: list[tuple[str, pygame.Color, pygame.Rect]] = []
+        arrow = None
+        right = inner.right
+        if coached != base:
+            rect = pygame.Rect((0, rows[0]), number_font.size(coached))
+            rect.right = right
+            numbers.append((coached, modifier_color(modifier), rect))
+            arrow = pygame.Rect(rect.left - 16, rows[0] + line // 2 - 4, 12, 8)
+            right = arrow.left - 4
+        rect = pygame.Rect((0, rows[0]), number_font.size(base))
+        rect.right = right
+        numbers.insert(0, (base, MATCH_TEXT, rect))
+        tag = pygame.Rect(0, 0, small.size(tag_text)[0] + 8, line)
+        tag.midright = (rect.left - 6, rows[0] + line // 2)
+        if tag.left - label_rects[0].right >= STAT_LABEL_GAP:
+            break
+    if number_font is small:  # line the narrow numbers up on the row's middle
+        numbers = [(text, color, r.move(0, (line - small.get_height()) // 2)) for text, color, r in numbers]
 
     texts = (_draft_percentage(player.volatility), _draft_percentage(player.stamina))
     value_width = max(font.size(text)[0] for text in ("99%", *texts))
@@ -519,7 +524,7 @@ def stat_box_layout(box: pygame.Rect, player: FootballPlayer, builder: FootballT
                    for text, top in zip(texts, rows[1:]))
     return StatBoxLayout(
         rows, icons, icon_rects, tuple((label, color) for _stat, label, color in stats), label_rects,
-        modifier, tag_text, tag, tuple(numbers), arrow,
+        modifier, tag_text, tag, tuple(numbers), number_font, arrow,
         ((player.volatility, VOLATILITY_BAR_FULL, RED_TEXT), (player.stamina, 1.0, GREEN)), bars, values,
     )
 
@@ -579,7 +584,7 @@ def draw_perk_heading(surface: pygame.Surface, row: pygame.Rect, perk, status: s
                       *, color=MATCH_TEXT) -> int:
     """The perk name with its limit tag ('1/DRIVE').
 
-    In a match, ``status`` (READY, USED, ARMED, or IDLE) joins the limit tag.
+    In a match, ``status`` (READY or USED, or Momentum's 'NOW +3') joins the tag.
     Returns the bottom of the heading, which is below ``row`` when the tags
     stack under a long name (see ``perk_heading_extra``).
     """
@@ -612,8 +617,9 @@ def draw_perk_heading(surface: pygame.Surface, row: pygame.Rect, perk, status: s
 
 
 def _draw_perk_tag(surface: pygame.Surface, tag: pygame.Rect, text: str, font) -> None:
-    ready = text.endswith(("READY", "ARMED"))
-    color = MATCH_GOOD if ready else MATCH_MUTED
+    color = MATCH_GOOD if text.endswith("READY") else MATCH_MUTED
+    if "NOW +" in text and not text.endswith("NOW +0"):
+        color = MATCH_GOLD  # Momentum has grown
     pixel.rect(surface, MATCH_PANEL, tag, border_radius=RADIUS_9)
     pixel.rect(surface, color, tag, STROKE_1, border_radius=RADIUS_9)
     blit_text(surface, font, text, color, tag, center=tag.center)

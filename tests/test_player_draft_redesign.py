@@ -15,6 +15,7 @@ from src.engine.football_player_catalog import (
 from src.engine.football_team_builder import PLAYER_DRAFT_ORDER
 from src.ui import football_player_draft_view as draft_view
 from src.ui.football_coach_perks import modifier_text
+from src.ui.stat_text import format_power, format_power_change
 from src.ui.football_depth_chart import _comparison, modified_player_stats
 from src.ui.football_ui_kit import text_audit, team_accent
 from src.ui.style import CYAN
@@ -80,8 +81,8 @@ def test_coached_power_on_cards_and_tracker_matches_engine_math(tmp_path: Path, 
     card = screen.player_inspection.card_rects[0]
     texts = [text for text, rect, _ in records if card.contains(rect)]
     assert f"{modifier_text(value)} COACH" in texts
-    base = f"{offer.player.power:g}"
-    coached = draft_view.power_text(expected)
+    base = format_power(offer.player.power)
+    coached = format_power(expected)
     assert base in texts
     if value == 0:
         assert coached == base and texts.count(base) == 1
@@ -104,7 +105,7 @@ def test_coached_power_matches_depth_chart_modified_stats_after_draft(tmp_path: 
         records = _draw(desktop)
         card = desktop.run_screen.player_inspection.card_rects[0]
         texts = [text for text, rect, _ in records if card.contains(rect)]
-        shown[position] = draft_view.power_text(draft_view.draft_coached_power(builder, offer.player))
+        shown[position] = format_power(draft_view.draft_coached_power(builder, offer.player))
         assert shown[position] in texts
         _pick(desktop, 0)
     state = _state(desktop)
@@ -144,7 +145,7 @@ def test_drafted_rows_show_name_and_power_with_no_partner_text(tmp_path: Path) -
         for position, player in builder.selected_players.items():
             row = draft_view.tracker_row(builder, position)
             assert row.status == "drafted" and row.name == player.name
-            assert row.power == draft_view.power_text(draft_view.draft_coached_power(builder, player))
+            assert row.power == format_power(draft_view.draft_coached_power(builder, player))
             texts = [text for text, rect, _ in records if rows[position].contains(rect)]
             assert f"PWR {row.power}" in texts
             # The name is whole: never shortened.
@@ -298,3 +299,56 @@ def test_draft_keys_start_from_the_hovered_card_and_enter_drafts_it(tmp_path: Pa
     desktop.router.draw(_surface())
     _key(desktop, pygame.K_RIGHT)
     assert _shown(screen) == 2
+
+
+def test_format_power_shows_at_most_one_decimal() -> None:
+    assert format_power(66) == format_power(66.0) == "66"
+    assert format_power(51 * 1.05) == "53.6"  # 53.55, halves round up
+    assert format_power(53 * 1.05) == "55.7"  # 55.65
+    assert format_power(66.99) == "67" and format_power(63.8) == "63.8"
+    assert format_power(-0.0) == format_power(0.04) == "0"
+    assert (format_power_change(2), format_power_change(0.5), format_power_change(-3)) == ("+2", "+0.5", "-3")
+
+
+def test_a_five_percent_coach_shows_power_with_one_decimal_on_every_screen(tmp_path: Path) -> None:
+    """A +5% (balanced) staff makes coached power like 53.55: the draft card, draft
+    roster list, shop strip, Depth Chart, and player popup all show "53.6"."""
+    import re
+
+    from src.engine.football_coaches import COACH_PAIR_OFFERS
+
+    two_decimals = re.compile(r"\d\.\d\d")
+    desktop = _new_desktop(tmp_path)
+    _start_run(desktop)
+    builder = desktop.football_controller._builder
+    balanced = next(pair for pair in COACH_PAIR_OFFERS if pair.offense.coach_id == "balanced_offense"
+                    and pair.defense.coach_id == "balanced_defense")
+    builder._coach_offer = builder._current_offer = (balanced,) + builder._coach_offer[1:]
+    _activate(desktop, "CHOOSE STAFF 01")
+    texts: list[str] = []
+    for index, position in enumerate(PLAYER_DRAFT_ORDER):
+        power = 51.0 if index % 2 == 0 else 53.0
+        builder._current_offer = tuple(replace(c, player=replace(c.player, power=power))
+                                       for c in builder._current_offer)
+        desktop.run_screen.state = desktop.football_controller.state
+        shown = [text for text, _rect, _ in _draw(desktop)]
+        if index == 0:
+            assert "+5% COACH" in shown and "51" in shown and "53.6" in shown
+        if index == 2:
+            assert {"PWR 53.6", "PWR 55.7"} <= set(shown)  # the draft roster list
+        texts += shown
+        _pick(desktop, 0)
+    assert _state(desktop).phase is FootballRunPhase.PRE_MATCH_SHOP
+    shop_texts = [text for text, _rect, _ in _draw(desktop)]
+    assert "53.6" in shop_texts and "55.7" in shop_texts  # the shop strip
+    texts += shop_texts
+    view = desktop.run_screen._shop_view()
+    for position in (FootballPosition.QB, FootballPosition.RB):
+        view.open_player_popup(position)
+        texts += [text for text, _rect, _ in _draw(desktop)]
+        view.close_player_popup()
+    _activate(desktop, "DEPTH CHART")
+    depth = [text for text, _rect, _ in _draw(desktop)]
+    assert "53.6" in depth and "55.7" in depth
+    texts += depth
+    assert not [text for text in texts if two_decimals.search(text)]

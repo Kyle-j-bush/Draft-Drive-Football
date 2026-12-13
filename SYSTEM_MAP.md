@@ -21,7 +21,8 @@ Folders: `src/engine/` (game rules, no pygame), `src/ui/` (pygame screens),
   [test_pixel_style.py](tests/test_pixel_style.py), [test_run_tracker.py](tests/test_run_tracker.py), [test_present.py](tests/test_present.py) (scaling).
 - **Styles and shared widgets:** [style.py](src/ui/style.py), [theme.py](src/ui/theme.py) (team colors), [football_ui_kit.py](src/ui/football_ui_kit.py)
   (fonts, `text_audit`, panels, buttons), [widgets.py](src/ui/widgets.py), [screens.py](src/ui/screens.py), [layout.py](src/ui/layout.py), [text.py](src/ui/text.py),
-  [coach_fonts.py](src/ui/coach_fonts.py), [stat_icons.py](src/ui/stat_icons.py) (`StatIconFont`). Tests: [test_stat_icons.py](tests/test_stat_icons.py),
+  [coach_fonts.py](src/ui/coach_fonts.py), [stat_icons.py](src/ui/stat_icons.py) (`StatIconFont`),
+  [stat_text.py](src/ui/stat_text.py) (`format_power`). Tests: [test_stat_icons.py](tests/test_stat_icons.py),
   [test_coach_fonts.py](tests/test_coach_fonts.py), [test_playtest_quick_fixes.py](tests/test_playtest_quick_fixes.py), [test_quick_polish.py](tests/test_quick_polish.py).
 - **Main menu:** [main_menu.py](src/ui/main_menu.py), [main_menu_art.py](src/ui/main_menu_art.py), [football_run_summary.py](src/ui/football_run_summary.py). Tests:
   [test_main_menu.py](tests/test_main_menu.py).

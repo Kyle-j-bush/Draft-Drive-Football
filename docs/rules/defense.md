@@ -21,10 +21,11 @@ hand, the Play Log, or in replays.
   says only that the rival changed its defense.
 * Hand: no STOPPED tag; the card tooltip ends "Rival call: secret".
 * Perk callouts and Play Log entries whose firing depends on the AI's call are
-  hidden, though the perks still work: the AI's call-keyed defensive perks, the
-  human's Silent Count and Screen Wall's standing effect, and the coach perks
-  Coverage, Pressure / Blitz, and Run Stop. `scheme_keyed_defense` classifies them.
-  Hot Route's callout reads "SWAPPED A CARD".
+  hidden, though the perks still work: the AI's call-keyed defensive perks (those
+  that read which defenders the call uses included: Fresh Legs, Inspire, Sideline
+  Help), the human's Screen Wall standing effect, and the coach perks Coverage,
+  Pressure / Blitz, and Run Stop. `scheme_keyed_defense` classifies them. The
+  human's own defensive perks show.
 * Whether the AI's call stopped the human's play stays secret: a sack shows only as
   a loss, never "SACKED" or "STOPPED".
 * The human's snaps and two-point tries get no WHY reason, and the game never judges

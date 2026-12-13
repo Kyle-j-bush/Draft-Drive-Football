@@ -214,7 +214,6 @@ def _why_line(match: FootballMatchState, index: int) -> str:
     stopped = (
         result.defensive_scheme is not None
         and result.offensive_play in DEFENSIVE_SCHEME_CATALOG[result.defensive_scheme.value].counters
-        and FootballPlayerPerkKind.SILENT_COUNT not in kinds
     ) or FootballPlayerPerkKind.FILM_STUDY in kinds
     if stopped:
         return "RAN INTO YOUR CALL"
@@ -299,14 +298,12 @@ def shown_activations(event: FootballMatchEvent) -> tuple:
     """The event's perk activations the human may see.
 
     Perks whose firing depends on the rival's secret defense call (its own
-    defensive perks keyed to its call, and the human's Silent Count or Screen
-    Wall's standing effect against it) still work but are never shown. Hot Route
-    stays: its callout names no call.
+    defensive perks keyed to its call or to its defenders, and Screen Wall's
+    standing effect against it) still work but are never shown.
     """
     return tuple(
         activation for activation in event.perk_activations
-        if activation.kind is FootballPlayerPerkKind.HOT_ROUTE
-        or scheme_keyed_defense(activation) is not RIVAL_SIDE
+        if scheme_keyed_defense(activation) is not RIVAL_SIDE
     )
 
 

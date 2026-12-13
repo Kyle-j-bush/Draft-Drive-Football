@@ -29,7 +29,7 @@ from src.engine.football_kicking import (
 )
 from tests.perk_helpers import (
     interception_roll,
-    A, B, K, ScriptedRNG, ensure_in_hand, fired, last_play, match, roster, simulator, snap, with_hand,
+    A, B, K, ScriptedRNG, ensure_in_hand, fired, last_play, match, simulator, snap, with_hand,
 )
 
 P = OffensivePlayAction
@@ -172,37 +172,6 @@ def test_screen_wall_debuffs_the_rival_dline_for_the_rest_of_the_drive() -> None
 # -- estimate perks: counters, yards, and odds -------------------------------------------
 
 
-def test_force_and_fold_makes_screen_schemes_counter_runs() -> None:
-    sim = simulator((), (K.FORCE_AND_FOLD,), scheme="screen_pass")
-    estimate = _estimate(sim, "toss_run")
-    plain = _no_perk_estimate(sim, "toss_run")
-    assert estimate.matchup.scheme_matches_play and not plain.matchup.scheme_matches_play
-    assert estimate.yards_on_success < plain.yards_on_success
-    # The counter adds +0.5 pp fumble chance on top of the shifted power edge.
-    assert estimate.turnover_probability > plain.turnover_probability + 0.005
-    assert not _estimate(simulator((), (K.FORCE_AND_FOLD,), scheme="pa_pass"), "toss_run").player_perks
-
-
-def test_silent_count_ignores_a_counter_on_money_downs_once_per_half() -> None:
-    sim = simulator((K.SILENT_COUNT,), scheme="medium_pass", offense_field_position=10.0)
-    sim.state = replace(sim.state, down=3, yards_to_go=5.0)
-    estimate = _estimate(sim, "read_option")
-    assert not estimate.matchup.scheme_matches_play
-    assert [a.kind for a in estimate.player_perks] == [K.SILENT_COUNT]
-    assert not _estimate(sim, "deep_pass").player_perks  # not countered
-    snap(sim, "read_option", yards=6)
-    sim.state = replace(sim.state, down=3, yards_to_go=5.0)
-    assert _estimate(sim, "read_option").matchup.scheme_matches_play  # spent this half
-
-
-def test_silent_count_also_cancels_a_force_and_fold_counter() -> None:
-    sim = simulator((K.SILENT_COUNT,), (K.FORCE_AND_FOLD,), scheme="screen_pass")
-    sim.state = replace(sim.state, down=4, yards_to_go=1.0)
-    estimate = _estimate(sim, "toss_run")
-    assert not estimate.matchup.scheme_matches_play
-    assert [a.kind for a in estimate.player_perks] == [K.SILENT_COUNT]
-
-
 def test_checkdown_adds_two_yards_to_the_next_rb_play_after_a_qb_incompletion() -> None:
     sim = simulator((K.CHECKDOWN,), scheme="rb_run")
     snap(sim, "deep_pass", randoms=(0.0,))
@@ -236,107 +205,6 @@ def test_downhill_rewards_runs_after_rb_plays() -> None:
     assert not _estimate(sim, "rb_run").player_perks
 
 
-@pytest.mark.parametrize(("down", "conversion", "fires"), ((3, False, True), (4, False, True), (2, False, False), (1, True, True)))
-def test_keep_read_removes_toss_run_losses_and_fumbles_on_money_downs_and_two_point_tries(down, conversion, fires) -> None:
-    sim = simulator((K.KEEP_READ,), scheme="deep_pass")
-    sim.state = replace(sim.state, down=down, yards_to_go=3.0)
-    estimate = calculate_match_play_estimate(sim.state, P.TOSS_RUN, is_conversion=conversion)
-    assert estimate.keep_read is fires
-    if fires:
-        assert estimate.turnover_probability == 0.0
-        assert estimate.big_play_chances()[0] == 0.0  # no tackle for loss
-        assert estimate.yards_on_success == _no_perk_estimate(sim, "toss_run").yards_on_success
-    else:
-        assert estimate.turnover_probability > 0.0 and estimate.big_play_chances()[0] > 0.0
-    assert not calculate_match_play_estimate(sim.state, P.PA_PASS).keep_read
-
-
-def test_keep_read_is_once_per_half_and_never_rolls_incompletion() -> None:
-    sim = simulator((K.KEEP_READ,), scheme="deep_pass")
-    sim.state = replace(sim.state, down=3, yards_to_go=12.0)
-    state = snap(sim, "toss_run", randoms=(0.0, 0.5), yards=9.0)  # 0.0 would be a fumble
-    result = last_play(state).play_result
-    assert not result.incomplete and not result.turnover and result.yards_gained == pytest.approx(9.0)
-    assert fired(last_play(state), K.KEEP_READ, A)
-    sim.state = replace(sim.state, down=3, yards_to_go=12.0, awaited_action=FootballAwaitedAction.OFFENSIVE_PLAY)
-    assert not _estimate(sim, "toss_run").keep_read
-    # The same half's two-point try is blocked too.
-    assert not calculate_match_play_estimate(sim.state, P.TOSS_RUN, is_conversion=True).keep_read
-    # A new drive in the same half does not refresh it.
-    sim.state = replace(sim.state, down=1, yards_to_go=10.0,
-                        awaited_action=FootballAwaitedAction.DEFENSIVE_SCHEME,
-                        current_drive_defensive_scheme=None)
-    sim.select_defensive_scheme(S.RB_RUN)
-    sim.state = replace(sim.state, down=3, yards_to_go=5.0)
-    assert perk_history(sim.state).current_drive > 0
-    assert not _estimate(sim, "toss_run").keep_read
-
-
-def _keep_read_touchdown(sim):
-    """Score from the 95 so Team A faces a conversion."""
-    sim.state = replace(sim.state, offense_field_position=95.0, down=1, yards_to_go=5.0)
-    state = snap(sim, "screen_pass", yards=12.0)
-    assert state.awaited_action is FootballAwaitedAction.CONVERSION
-    return state
-
-
-def test_keep_read_on_a_two_point_try_blocks_a_later_money_down_in_the_same_half() -> None:
-    sim = simulator((K.KEEP_READ,), scheme="deep_pass")
-    _keep_read_touchdown(sim)
-    sim.rng = ScriptedRNG(randoms=(0.0,))  # would be a fumble without Keep Read
-    state = sim.resolve_conversion(FootballConversionAction.TWO_POINT, P.TOSS_RUN)
-    try_event = next(event for event in reversed(state.match_events)
-                     if event.action is FootballConversionAction.TWO_POINT)
-    assert try_event.points_scored == 2 and fired(try_event, K.KEEP_READ, A)
-    assert perk_history(state).used(K.KEEP_READ, A, "half")
-    # Team A's next drive, still in the first half.
-    sim.state = replace(sim.state, possession=A, down=1, yards_to_go=10.0, offense_field_position=40.0,
-                        awaited_action=FootballAwaitedAction.DEFENSIVE_SCHEME,
-                        current_drive_defensive_scheme=None, conversion_team=None)
-    sim.select_defensive_scheme(S.RB_RUN)
-    sim.state = replace(sim.state, down=3, yards_to_go=5.0)
-    assert sim.state.period == 1
-    assert not _estimate(sim, "toss_run").keep_read
-
-
-def test_keep_read_refreshes_in_period_two_and_every_overtime_round() -> None:
-    sim = simulator((K.KEEP_READ,), scheme="deep_pass", game_clock_seconds=40, opening_possession=B)
-    sim.state = replace(sim.state, down=3, yards_to_go=12.0)
-    snap(sim, "toss_run", yards=13.0)
-    assert fired(last_play(sim.state), K.KEEP_READ, A)
-    sim.state = replace(sim.state, down=3, yards_to_go=20.0)
-    assert not _estimate(sim, "toss_run").keep_read
-    snap(sim, "rb_run", yards=1.0)  # the half ends; Team A receives the second-half kickoff
-    assert sim.state.period == 2 and sim.state.possession is A
-    ensure_in_hand(sim, B, "rb_run", offensive=False)
-    sim.select_defensive_scheme(S.RB_RUN)
-    sim.state = replace(sim.state, down=3, yards_to_go=5.0)
-    assert _estimate(sim, "toss_run").keep_read
-    # Overtime: a round's use blocks the rest of that round; the next round is a
-    # new half, so it is ready again.
-    ot = simulator((K.KEEP_READ,), scheme="deep_pass", period=3, game_clock_seconds=240)
-    ot.state = replace(ot.state, down=3, yards_to_go=12.0)
-    snap(ot, "toss_run", yards=13.0)
-    assert fired(last_play(ot.state), K.KEEP_READ, A)
-    ot.state = replace(ot.state, down=3, yards_to_go=12.0)
-    assert not _estimate(ot, "toss_run").keep_read
-    ot.state = replace(ot.state, period=4, down=3, yards_to_go=12.0)
-    assert _estimate(ot, "toss_run").keep_read
-    assert not calculate_match_play_estimate(ot.state, P.PA_PASS, is_conversion=True).keep_read
-
-
-def test_shot_setup_charges_after_a_deep_miss_and_clears_when_used() -> None:
-    sim = simulator((K.SHOT_SETUP,), scheme="rb_run")
-    snap(sim, "deep_pass", randoms=(0.0,))
-    # The same snap without perks (the QB and WR are a little tired now).
-    base = _no_perk_estimate(sim, "deep_pass").incomplete_probability
-    charged = _estimate(sim, "deep_pass")
-    assert charged.incomplete_probability == pytest.approx(max(0.12, base - 0.12))
-    assert not _estimate(sim, "read_option").player_perks
-    snap(sim, "deep_pass", yards=5)  # caught: the charge is spent
-    assert not _estimate(sim, "deep_pass").player_perks
-
-
 def test_safety_blitz_trades_incompletions_for_yards_on_second_and_third_down() -> None:
     sim = simulator((), (K.SAFETY_BLITZ,), scheme="medium_pass")
     sim.state = replace(sim.state, down=2, yards_to_go=6.0)
@@ -346,111 +214,6 @@ def test_safety_blitz_trades_incompletions_for_yards_on_second_and_third_down() 
     assert not _estimate(sim, "rb_run").player_perks
     sim.state = replace(sim.state, down=1)
     assert not _estimate(sim, "deep_pass").player_perks
-
-
-def test_bait_and_jump_arms_on_an_allowed_deep_catch_and_survives_halftime() -> None:
-    sim = simulator((), (K.BAIT_AND_JUMP,), scheme="rb_run", game_clock_seconds=30)
-    base = _estimate(sim, "deep_pass").turnover_probability
-    snap(sim, "deep_pass", yards=5)
-    armed = _estimate(sim, "deep_pass").turnover_probability
-    assert armed == pytest.approx(min(0.12, base + 0.08))
-    snap(sim, "rb_run", yards=1)  # the half ends; Team B receives the kickoff
-    assert sim.state.period == 2
-    history = perk_history(sim.state)
-    assert history.deep_charge(A, armed_by_completion=True, whole_game=True)
-
-
-def _bait_status(sim) -> str | None:
-    from src.ui.football_match_perks import perk_status_for
-
-    return perk_status_for(sim.state, A, K.BAIT_AND_JUMP)
-
-
-def test_bait_and_jump_pays_off_once_per_half_and_refreshes_in_period_two() -> None:
-    # Team A carries Bait & Jump and defends; Team B receives the second-half kickoff.
-    sim = simulator((K.BAIT_AND_JUMP,), (), offense=B, opening_possession=A, scheme="rb_run",
-                    offense_field_position=20.0, game_clock_seconds=200)
-    assert _bait_status(sim) == "IDLE"
-    snap(sim, "deep_pass", yards=5)  # an allowed catch arms the charge
-    assert _bait_status(sim) == "ARMED"
-    assert _estimate(sim, "deep_pass").player_perks[0].kind is K.BAIT_AND_JUMP
-    snap(sim, "deep_pass", yards=5)  # the payoff; the catch re-arms the charge
-    assert fired(last_play(sim.state), K.BAIT_AND_JUMP, A)
-    assert perk_history(sim.state).deep_charge(B, armed_by_completion=True, whole_game=True)
-    assert _bait_status(sim) == "USED"
-    base = _no_perk_estimate(sim, "deep_pass").turnover_probability
-    assert not _estimate(sim, "deep_pass").player_perks
-    assert _estimate(sim, "deep_pass").turnover_probability == pytest.approx(base)
-    snap(sim, "deep_pass", yards=5)
-    assert not fired(last_play(sim.state), K.BAIT_AND_JUMP)
-    # The armed charge carries over halftime and fires again in period 2.
-    sim.state = replace(sim.state, game_clock_seconds=1)
-    snap(sim, "rb_run", yards=1)
-    assert sim.state.period == 2 and sim.state.possession is B
-    ensure_in_hand(sim, A, "rb_run", offensive=False)
-    sim.select_defensive_scheme(S.RB_RUN)
-    assert _bait_status(sim) == "ARMED"
-    snap(sim, "deep_pass", yards=5)
-    assert fired(last_play(sim.state), K.BAIT_AND_JUMP, A)
-    assert _bait_status(sim) == "USED"
-    # Its use spent, a rival Deep incompletion leaves it unarmed for later halves.
-    snap(sim, "deep_pass", randoms=(0.0,))
-    assert _bait_status(sim) == "USED"
-
-
-def test_bait_and_jump_refreshes_each_overtime_round_and_idles_after_a_deep_miss() -> None:
-    sim = simulator((K.BAIT_AND_JUMP,), (), offense=B, scheme="rb_run", period=3,
-                    game_clock_seconds=240, offense_field_position=20.0)
-    snap(sim, "deep_pass", yards=5)
-    snap(sim, "deep_pass", randoms=(0.0,))  # the charge fires on an incompletion
-    assert fired(last_play(sim.state), K.BAIT_AND_JUMP, A)
-    snap(sim, "deep_pass", yards=5)  # re-armed, but the round's use is spent
-    assert _bait_status(sim) == "USED"
-    assert not _estimate(sim, "deep_pass").player_perks
-    sim.state = replace(sim.state, period=4)  # the next round is a new half: the
-    assert _bait_status(sim) == "ARMED"  # carried charge is live again
-    # A charge consumed without a catch idles while the half's use is still open.
-    idle = simulator((K.BAIT_AND_JUMP,), (), offense=B, scheme="rb_run", offense_field_position=20.0)
-    snap(idle, "deep_pass", yards=5)
-    assert _bait_status(idle) == "ARMED"
-    idle.state = replace(idle.state, period=2)
-    snap(idle, "deep_pass", randoms=(0.0,))  # fires (period 2's use) and is not re-armed
-    assert fired(last_play(idle.state), K.BAIT_AND_JUMP, A)
-    fresh = simulator((K.BAIT_AND_JUMP,), (), offense=B, scheme="rb_run", offense_field_position=20.0)
-    snap(fresh, "deep_pass", yards=5)
-    snap(fresh, "deep_pass", randoms=(0.0,))
-    assert _bait_status(fresh) == "USED"
-    assert _bait_status(simulator((K.BAIT_AND_JUMP,), (), offense=B, scheme="rb_run")) == "IDLE"
-
-
-def test_challenge_does_not_refund_a_bait_and_jump_or_keep_read_use() -> None:
-    from src.engine.football import FootballCardCopy
-    from src.engine.football_enums import FootballBonusCardAction
-
-    def with_challenge(sim):
-        challenge = FootballCardCopy("bonus:challenge", FootballBonusCardAction.CHALLENGE.value)
-        deck = sim.state.team_a_offense_deck
-        sim.state = replace(sim.state, team_a_offense_deck=replace(
-            deck, owned=deck.owned + (challenge,), hand=deck.hand + (challenge,)))
-        return challenge.copy_id
-
-    bait = simulator((K.KEEP_READ,), (K.BAIT_AND_JUMP,), scheme="rb_run", offense_field_position=20.0)
-    challenge = with_challenge(bait)
-    snap(bait, "deep_pass", yards=5)
-    snap(bait, "deep_pass", yards=5)
-    assert fired(last_play(bait.state), K.BAIT_AND_JUMP, B)
-    bait.resolve_bonus_card(challenge)
-    assert perk_history(bait.state).used(K.BAIT_AND_JUMP, B, "half")
-    assert not _estimate(bait, "deep_pass").player_perks
-
-    keep = simulator((K.KEEP_READ,), scheme="deep_pass")
-    challenge = with_challenge(keep)
-    keep.state = replace(keep.state, down=3, yards_to_go=12.0)
-    snap(keep, "toss_run", yards=9.0)
-    assert fired(last_play(keep.state), K.KEEP_READ, A)
-    keep.resolve_bonus_card(challenge)
-    assert keep.state.down == 3
-    assert not _estimate(keep, "toss_run").keep_read
 
 
 # -- estimate / resolution / AI parity ----------------------------------------------------
@@ -917,35 +680,6 @@ def test_sudden_change_feeds_the_defense_a_play_card_on_each_takeaway() -> None:
     assert fired(last_play(snap(downs, "rb_run", yards=1.0)), K.SUDDEN_CHANGE, B)
 
 
-def test_hold_the_front_returns_the_run_scheme_then_the_trim_may_discard_it() -> None:
-    sim = simulator((), (K.HOLD_THE_FRONT,), scheme="rb_run")
-    scheme_card = sim.state.match_events[-1].card_copy_id
-    sim.state = replace(sim.state, down=4, awaited_action=FootballAwaitedAction.FOURTH_DOWN_DECISION)
-    sim.rng = ScriptedRNG()
-    state = sim.resolve_fourth_down(FootballFourthDownAction.PUNT)
-    punt = next(event for event in state.match_events if event.action is FootballFourthDownAction.PUNT)
-    assert fired(punt, K.HOLD_THE_FRONT, B)
-    deck = state.team_b_defense_deck
-    assert len(deck.hand) == 2
-    assert any(card.copy_id == scheme_card for card in deck.hand + deck.discard_pile)
-    pass_scheme = simulator((), (K.HOLD_THE_FRONT,), scheme="deep_pass")
-    pass_scheme.state = replace(pass_scheme.state, down=4, awaited_action=FootballAwaitedAction.FOURTH_DOWN_DECISION)
-    pass_scheme.rng = ScriptedRNG()
-    assert not fired(pass_scheme.resolve_fourth_down(FootballFourthDownAction.PUNT).match_events[-2], K.HOLD_THE_FRONT)
-
-
-def test_hot_route_swaps_the_weakest_countered_card_at_drive_start() -> None:
-    sim = simulator((K.HOT_ROUTE,), scheme=None)
-    hand = with_hand(sim, A, ("deep_pass", "rb_run", "deep_pass")).hand
-    state = sim.select_defensive_scheme(S.DEEP_PASS)
-    assert fired(state.match_events[-1], K.HOT_ROUTE, A)
-    assert hand[0] in state.team_a_offense_deck.discard_pile  # ties: leftmost
-    assert hand[2] in state.team_a_offense_deck.hand
-    calm = simulator((K.HOT_ROUTE,), scheme=None)
-    with_hand(calm, A, ("rb_run", "screen_pass"))
-    assert not fired(calm.select_defensive_scheme(S.DEEP_PASS).match_events[-1], K.HOT_ROUTE)
-
-
 # -- drive-start field position ------------------------------------------------------------
 
 
@@ -1232,7 +966,7 @@ def test_challenge_restore_keeps_a_green_dog_swap_and_spent_uses() -> None:
     assert perk_history(state).used(K.GREEN_DOG, B, "game")
 
 
-# -- AI: drafting and Keep Read two-point tries ----------------------------------------------
+# -- AI: drafting -----------------------------------------------------------------------------
 
 
 def test_ai_drafting_prefers_deck_fit_but_stays_seeded_and_varied() -> None:
@@ -1255,9 +989,16 @@ def test_ai_drafting_prefers_deck_fit_but_stays_seeded_and_varied() -> None:
             offense = player_type.position in OFFENSIVE_POSITIONS
             fits = bool(ai_draft._perk_families(player_type) & ai_draft._coach_families(pair, offense))
             assert weight == ai_draft.DRAFT_BASE_WEIGHT + (ai_draft.DRAFT_DECK_FIT_WEIGHT if fits else 0.0)
-    # A family-limited perk counts only where it triggers (Force & Fold: Screen calls).
-    force_fold = PLAYER_TYPES_BY_ID["cb_dline_force_corner"]
-    assert ai_draft._perk_families(force_fold) == {ai_draft.FootballCardFamily.SCREEN_PASS}
+    # A family-limited perk counts only where it triggers (Deep Lock: Deep calls);
+    # Sideline Help on the calls without its CB, Inspire on every call.
+    F = ai_draft.FootballCardFamily
+    assert ai_draft._perk_families(PLAYER_TYPES_BY_ID["cb_s_deep_half_corner"]) == {F.DEEP_PASS}
+    sideline = PLAYER_TYPES_BY_ID["cb_dline_force_corner"]
+    assert ai_draft._perk_families(sideline) == {F.OPTION, F.INSIDE_RUN, F.PA_PASS}
+    assert ai_draft._perk_families(PLAYER_TYPES_BY_ID["cb_s_trail_corner"]) == set(F)
+    assert ai_draft._perk_families(PLAYER_TYPES_BY_ID["qb_oline_silent_count"]) == {
+        F.TOSS_RUN, F.OPTION, F.DEEP_PASS,
+    }
 
     for difficulty in FootballAIDifficulty:
         rosters = [FootballAI(B, difficulty, seed).generate_opponent_roster() for seed in range(40)]
@@ -1269,45 +1010,6 @@ def test_ai_drafting_prefers_deck_fit_but_stays_seeded_and_varied() -> None:
         basics = sum(not PLAYER_TYPES_BY_ID[player.player_type_id].specialist for player in players)
         # Basic is 1 of 7 types; at weight 0.6 against 1-2 it is drafted well under 1 in 7.
         assert basics / len(players) < 1 / 7
-
-
-def test_ai_goes_for_two_with_keep_read_and_a_toss_run_card() -> None:
-    from src.engine.football_enums import FootballConversionAction as C
-    from tests.perk_helpers import deck
-
-    def conversion(kinds, hand):
-        return match(kinds, (), possession=B, team_a_score=0, team_b_score=6, down=1, yards_to_go=2.0,
-                     offense_field_position=98.0, awaited_action=FootballAwaitedAction.CONVERSION,
-                     conversion_team=B, current_drive_defensive_scheme=S.RB_RUN,
-                     team_a=roster("Home"),
-                     team_b=roster("Away", *kinds),
-                     b_decks={"offense": deck("b:o", hand, len(hand)), "defense": deck("b:d", ("rb_run",), 1)})
-
-    for difficulty in ("easy", "standard", "hard"):
-        ai = _ai(B, difficulty)
-        state = conversion((K.KEEP_READ,), ("deep_pass", "toss_run"))
-        assert ai.choose_action(state) is C.TWO_POINT
-        assert ai.choose_conversion_card(state) == "b:o:1:toss_run"
-        assert ai.choose_action(conversion((K.KEEP_READ,), ("deep_pass", "rb_run"))) is C.EXTRA_POINT
-        assert ai.choose_action(conversion((), ("toss_run",))) is C.EXTRA_POINT
-
-
-def test_ai_goes_for_two_with_keep_read_only_while_that_halfs_use_is_unused() -> None:
-    from src.engine.football_enums import FootballConversionAction as C
-
-    sim = simulator((), (K.KEEP_READ,), offense=B, scheme="deep_pass", offense_field_position=60.0)
-    sim.state = replace(sim.state, down=3, yards_to_go=5.0)
-    snap(sim, "toss_run", yards=10.0)
-    assert fired(last_play(sim.state), K.KEEP_READ, B)
-    sim.state = replace(sim.state, offense_field_position=95.0, down=1, yards_to_go=5.0)
-    snap(sim, "screen_pass", yards=12.0)
-    assert sim.state.awaited_action is FootballAwaitedAction.CONVERSION and sim.state.period == 1
-    with_hand(sim, B, ("deep_pass", "toss_run"))
-    for difficulty in ("easy", "standard", "hard"):
-        ai = _ai(B, difficulty)
-        assert ai.choose_action(sim.state) is C.EXTRA_POINT  # this half's use is spent
-        # The same try in a fresh half would go for two.
-        assert ai.choose_action(replace(sim.state, period=2)) is C.TWO_POINT
 
 
 # -- both teams: deck-side card perks work for whichever team owns them ----------------------
@@ -1339,32 +1041,31 @@ def test_card_perks_work_for_either_team(offense, kind, owner_is_offense, play, 
     assert check(hand_of(before_state), hand_of(state), offense)
 
 
-# -- plan step 22B: the 19 perks that once named a partner are always on ---------------
+# -- plan step 22B: the perks that once named a partner are always on ------------------
+# (19 then; plan step 22C replaced Shot Setup, Keep Read, Hold the Front, and Force & Fold.)
 
 # The first seed whose all-Basic game fires the perk (seeds_first style; each game is cheap).
 FORMER_PARTNER_PERK_SEEDS = {
-    K.MESH_READ: 0, K.SHOT_SETUP: 0, K.CHECKDOWN: 0, K.KEEP_READ: 0, K.ORBIT_BREAKAWAY: 4,
+    K.MESH_READ: 0, K.CHECKDOWN: 0, K.ORBIT_BREAKAWAY: 4,
     K.OUTLET_REPEAT: 0, K.DOWNHILL: 0, K.FALL_FORWARD: 7, K.CONTESTED_CATCH: 0,
     K.MOVE_THE_STICKS: 0, K.RELEASE_READ: 0, K.PASS_PRO: 4, K.TEMPO_READ: 0,
-    K.FOUR_MINUTE_DRILL: 0, K.SCREEN_WALL: 0, K.HOLD_THE_FRONT: 0, K.FORCE_AND_FOLD: 2,
-    K.DEEP_LOCK: 0, K.SAFETY_BLITZ: 6,
+    K.FOUR_MINUTE_DRILL: 0, K.SCREEN_WALL: 0, K.DEEP_LOCK: 0, K.SAFETY_BLITZ: 6,
 }
 # Their values after step 22B (the measured fire rates did not change; see FUTURE_WORK.md).
 FORMER_PARTNER_PERK_VALUES = {
-    K.MESH_READ: {"cards": 1, "yards": 4}, K.SHOT_SETUP: {"incompletion": -0.12},
-    K.CHECKDOWN: {"yards": 2}, K.KEEP_READ: {}, K.ORBIT_BREAKAWAY: {"chance": 0.25, "yards": 8},
+    K.MESH_READ: {"cards": 1, "yards": 4},
+    K.CHECKDOWN: {"yards": 2}, K.ORBIT_BREAKAWAY: {"chance": 0.25, "yards": 8},
     K.OUTLET_REPEAT: {}, K.DOWNHILL: {"yards": 1, "run_yards": 2}, K.FALL_FORWARD: {"yards": 1},
     K.CONTESTED_CATCH: {}, K.MOVE_THE_STICKS: {"yards": 2}, K.RELEASE_READ: {"yards": 8},
     K.PASS_PRO: {}, K.TEMPO_READ: {"cards": 1}, K.FOUR_MINUTE_DRILL: {"seconds": 10},
-    K.SCREEN_WALL: {"power": 8}, K.HOLD_THE_FRONT: {}, K.FORCE_AND_FOLD: {},
-    K.DEEP_LOCK: {"cap": 8}, K.SAFETY_BLITZ: {"incompletion": 0.10, "yards": 2},
+    K.SCREEN_WALL: {"power": 8}, K.DEEP_LOCK: {"cap": 8}, K.SAFETY_BLITZ: {"incompletion": 0.10, "yards": 2},
 }
 _OLD_PARTNER = {  # the position each perk's owner used to partner with
-    K.MESH_READ: "RB", K.SHOT_SETUP: "WR", K.CHECKDOWN: "QB", K.KEEP_READ: "QB",
+    K.MESH_READ: "RB", K.CHECKDOWN: "QB",
     K.ORBIT_BREAKAWAY: "WR", K.OUTLET_REPEAT: "WR", K.DOWNHILL: "O_LINE", K.FALL_FORWARD: "O_LINE",
     K.CONTESTED_CATCH: "QB", K.MOVE_THE_STICKS: "RB", K.RELEASE_READ: "O_LINE", K.PASS_PRO: "QB",
-    K.TEMPO_READ: "QB", K.FOUR_MINUTE_DRILL: "RB", K.SCREEN_WALL: "WR", K.HOLD_THE_FRONT: "LINEBACKERS",
-    K.FORCE_AND_FOLD: "D_LINE", K.DEEP_LOCK: "SAFETIES", K.SAFETY_BLITZ: "D_LINE",
+    K.TEMPO_READ: "QB", K.FOUR_MINUTE_DRILL: "RB", K.SCREEN_WALL: "WR",
+    K.DEEP_LOCK: "SAFETIES", K.SAFETY_BLITZ: "D_LINE",
 }
 
 
@@ -1372,7 +1073,7 @@ def test_former_partner_perks_keep_their_values_and_limits() -> None:
     from src.engine.football_player_catalog import player_perk
 
     assert set(FORMER_PARTNER_PERK_VALUES) == set(FORMER_PARTNER_PERK_SEEDS) == set(_OLD_PARTNER)
-    assert len(FORMER_PARTNER_PERK_VALUES) == 19
+    assert len(FORMER_PARTNER_PERK_VALUES) == 15
     for kind, values in FORMER_PARTNER_PERK_VALUES.items():
         assert dict(player_perk(kind).values) == pytest.approx(values), kind
 
@@ -1409,3 +1110,248 @@ def test_former_partner_perk_fires_with_its_old_partner_a_basic(kind) -> None:
         activation.kind is kind and activation.team is A and not activation.applied
         for event in final.match_events for activation in event.perk_activations
     )
+
+
+# -- plan step 22C: the seven power perks ------------------------------------------------
+
+from src.engine.football_perk_context import RB_FAMILIES, estimate_perk_inputs  # noqa: E402
+
+QB, RB, WR, OL = FootballPosition.QB, FootballPosition.RB, FootballPosition.WR, FootballPosition.O_LINE
+DL, LB, CB, SAF = (
+    FootballPosition.D_LINE, FootballPosition.LINEBACKERS, FootballPosition.CORNERBACKS,
+    FootballPosition.SAFETIES,
+)
+
+
+def _inputs(sim, play: str, *, conversion: bool = False):
+    state = sim.state
+    return estimate_perk_inputs(
+        state, state.possession, P(play), state.current_drive_defensive_scheme,
+        is_conversion=conversion,
+    )
+
+
+def _power(sim, play: str, side: str, position: FootballPosition) -> float:
+    return _inputs(sim, play).power_delta(side, position)
+
+
+@pytest.mark.parametrize(("period", "clock", "fires"), (
+    (1, 121, False), (1, 120, True), (1, 30, True), (2, 121, False), (2, 120, True),
+    (2, 5, True), (3, 100, False), (4, 60, False),
+))
+@pytest.mark.parametrize("offense", (A, B))
+def test_closer_powers_the_qb_in_the_last_two_minutes_of_each_half(period, clock, fires, offense) -> None:
+    owner = (K.CLOSER,)
+    sim = simulator(owner if offense is A else (), owner if offense is B else (), offense=offense,
+                    scheme="rb_run", period=period, game_clock_seconds=clock)
+    assert _power(sim, "deep_pass", "offense", QB) == (5.0 if fires else 0.0)
+    assert _power(sim, "toss_run", "offense", QB) == (5.0 if fires else 0.0)
+    assert not _inputs(sim, "rb_run").activations  # the QB is not in an Inside Run
+    assert not _inputs(sim, "deep_pass", conversion=True).activations  # never on a 2-pt try
+    if fires:
+        estimate, plain = _estimate(sim, "deep_pass"), _no_perk_estimate(sim, "deep_pass")
+        assert estimate.matchup.offense > plain.matchup.offense
+        assert [a.kind for a in estimate.player_perks] == [K.CLOSER]
+        state = snap(sim, "deep_pass", yards=6.0)
+        assert fired(last_play(state), K.CLOSER, offense)[0].value == 5.0
+
+
+def test_closer_switches_on_at_the_two_minute_warning() -> None:
+    sim = simulator((K.CLOSER,), scheme="rb_run", period=2, game_clock_seconds=130)
+    assert not _inputs(sim, "deep_pass").activations
+    snap(sim, "rb_run", yards=3.0)  # the clock stops at 2:00
+    assert sim.state.game_clock_seconds == 120 and sim.state.period == 2
+    assert _power(sim, "deep_pass", "offense", QB) == 5.0
+
+
+@pytest.mark.parametrize(("period", "amount"), ((1, -3.0), (2, 5.0), (3, 5.0), (5, 5.0)))
+@pytest.mark.parametrize("offense", (A, B))
+def test_wakes_up_late_is_minus_three_in_the_first_half_then_plus_five(period, amount, offense) -> None:
+    owner = (K.WAKES_UP_LATE,)
+    sim = simulator(owner if offense is A else (), owner if offense is B else (), offense=offense,
+                    scheme="rb_run", period=period, game_clock_seconds=240 if period >= 3 else 600)
+    assert _power(sim, "read_option", "offense", QB) == amount
+    assert [a.value for a in _inputs(sim, "deep_pass").activations] == [amount]
+    assert not _inputs(sim, "screen_pass").activations and not _inputs(sim, "rb_run").activations
+    assert not _inputs(sim, "deep_pass", conversion=True).activations
+    estimate, plain = _estimate(sim, "deep_pass"), _no_perk_estimate(sim, "deep_pass")
+    assert (estimate.matchup.offense > plain.matchup.offense) is (amount > 0)
+
+
+def test_wakes_up_late_turns_on_with_the_second_half_kickoff() -> None:
+    sim = simulator((K.WAKES_UP_LATE,), scheme="rb_run", game_clock_seconds=20, opening_possession=B)
+    assert _power(sim, "deep_pass", "offense", QB) == -3.0
+    snap(sim, "rb_run", yards=1.0)  # the half ends; Team A receives the kickoff
+    assert sim.state.period == 2 and sim.state.possession is A
+    ensure_in_hand(sim, B, "rb_run", offensive=False)
+    sim.select_defensive_scheme(S.RB_RUN)
+    assert _power(sim, "deep_pass", "offense", QB) == 5.0
+
+
+def _momentum(sim) -> float:
+    return _power(sim, "toss_run", "offense", RB)
+
+
+@pytest.mark.parametrize("offense", (A, B))
+def test_momentum_grows_with_each_rb_first_down_up_to_five(offense) -> None:
+    owner = (K.MOMENTUM,)
+    sim = simulator(owner if offense is A else (), owner if offense is B else (), offense=offense,
+                    scheme="deep_pass", offense_field_position=10.0)
+    assert _momentum(sim) == 0.0 and not _inputs(sim, "toss_run").activations
+    snap(sim, "deep_pass", yards=12.0)  # a first down without the RB: no growth
+    assert _momentum(sim) == 0.0
+    snap(sim, "rb_run", yards=4.0)  # an RB play short of the line: no growth
+    assert _momentum(sim) == 0.0
+    for expected, play in ((1.0, "screen_pass"), (2.0, "toss_run"), (3.0, "rb_run"),
+                           (4.0, "screen_pass"), (5.0, "toss_run"), (5.0, "rb_run")):
+        sim.state = replace(sim.state, down=1, yards_to_go=10.0, offense_field_position=30.0)
+        snap(sim, play, yards=11.0)
+        assert _momentum(sim) == expected  # the cap holds at +5
+    activation = _inputs(sim, "screen_pass").activations[0]
+    assert activation.kind is K.MOMENTUM and activation.team is offense and activation.value == 5.0
+    assert not _inputs(sim, "deep_pass").activations  # only on plays the RB is in
+    assert _power(sim, "screen_pass", "offense", RB) == 5.0
+    assert not _inputs(sim, "toss_run", conversion=True).activations
+
+
+def test_momentum_counts_a_touchdown_but_not_a_two_point_try_or_a_challenged_play() -> None:
+    from src.engine.football import FootballCardCopy
+    from src.engine.football_enums import FootballBonusCardAction
+
+    sim = simulator((K.MOMENTUM,), scheme="deep_pass", offense_field_position=95.0, down=1,
+                    yards_to_go=5.0)
+    state = snap(sim, "rb_run", yards=6.0)  # a touchdown run
+    assert state.awaited_action is FootballAwaitedAction.CONVERSION
+    assert perk_history(state).first_downs(A, RB_FAMILIES) == 1
+    sim.rng = ScriptedRNG()
+    sim.resolve_conversion(FootballConversionAction.TWO_POINT, P.TOSS_RUN)  # 2 points
+    from src.ui.football_match_perks import momentum_bonus
+
+    assert momentum_bonus(sim.state, A) == 1.0  # the try does not count
+    # A challenged first down is taken back, so it never counts.
+    again = simulator((K.MOMENTUM,), scheme="deep_pass")
+    challenge = FootballCardCopy("bonus:challenge", FootballBonusCardAction.CHALLENGE.value)
+    deck_state = again.state.team_a_offense_deck
+    again.state = replace(again.state, team_a_offense_deck=replace(
+        deck_state, owned=deck_state.owned + (challenge,), hand=deck_state.hand + (challenge,)))
+    snap(again, "screen_pass", yards=12.0)
+    assert momentum_bonus(again.state, A) == 1.0
+    again.resolve_bonus_card(challenge.copy_id)  # the Challenge reverses that snap
+    assert momentum_bonus(again.state, A) == 0.0
+    assert momentum_bonus(again.state, B) is None
+
+
+@pytest.mark.parametrize("offense", (A, B))
+def test_decoy_gives_the_other_player_on_a_wr_play_five_power(offense) -> None:
+    owner = (K.DECOY,)
+    sim = simulator(owner if offense is A else (), owner if offense is B else (), offense=offense,
+                    scheme="rb_run")
+    for play, other in (("screen_pass", RB), ("pa_pass", OL), ("deep_pass", QB)):
+        inputs = _inputs(sim, play)
+        assert inputs.power_delta("offense", other) == 5.0
+        assert inputs.power_delta("offense", WR) == 0.0
+        assert [(a.kind, a.team) for a in inputs.activations] == [(K.DECOY, offense)]
+    for play in ("toss_run", "read_option", "rb_run"):
+        assert not _inputs(sim, play).activations
+    assert not _inputs(sim, "deep_pass", conversion=True).activations
+    state = snap(sim, "pa_pass", yards=7.0)
+    assert fired(last_play(state), K.DECOY, offense)
+
+
+def _bars(monkeypatch, side, position, bars) -> None:
+    """Pin one player's energy for the perk checks (everyone else fresh)."""
+    import src.engine.football_fatigue as fatigue
+
+    energy = {(team, slot): 4.0 for team in (A, B) for slot in FootballPosition}
+    energy[(side, position)] = bars
+    monkeypatch.setattr(fatigue, "match_energy", lambda _state: energy)
+
+
+@pytest.mark.parametrize(("bars", "fires"), ((4.0, True), (3.0, True), (2.5, False), (1.0, False)))
+@pytest.mark.parametrize("defense", (A, B))
+def test_fresh_legs_powers_the_dline_at_three_or_more_bars(bars, fires, defense, monkeypatch) -> None:
+    owner = (K.FRESH_LEGS,)
+    offense = B if defense is A else A
+    sim = simulator(owner if defense is A else (), owner if defense is B else (), offense=offense,
+                    scheme="rb_run")  # D-line + LB
+    _bars(monkeypatch, defense, DL, bars)
+    assert _power(sim, "toss_run", "defense", DL) == (5.0 if fires else 0.0)
+    assert bool(_inputs(sim, "toss_run").activations) is fires
+    deep = simulator(owner if defense is A else (), owner if defense is B else (), offense=offense,
+                     scheme="deep_pass")  # no D-line in the call
+    assert not _inputs(deep, "toss_run").activations
+
+
+def test_fresh_legs_follows_the_real_energy_of_the_dline() -> None:
+    """A full-cost D-line call: 4 -> 3.5 -> 3 bars still fire; 2.5 does not."""
+    from tests.perk_helpers import deck
+
+    sim = simulator((), (K.FRESH_LEGS,), scheme=None,
+                    b_decks={"offense": deck("bo", ("rb_run",) * 6, 3),
+                             "defense": deck("bd", ("bear_front",) * 4, 2)})
+    sim.select_defensive_scheme(S.BEAR_FRONT)
+    seen = []
+    for _ in range(3):
+        bars = team_energy(sim.state, B)[DL]
+        seen.append((bars, bool(_inputs(sim, "pa_pass").activations)))
+        sim.state = replace(sim.state, down=1, yards_to_go=10.0, offense_field_position=40.0)
+        snap(sim, "pa_pass", yards=3.0)
+    bars = team_energy(sim.state, B)[DL]
+    seen.append((bars, bool(_inputs(sim, "pa_pass").activations)))
+    assert seen == [(4.0, True), (3.5, True), (3.0, True), (2.5, False)]
+
+
+@pytest.mark.parametrize("defense", (A, B))
+def test_inspire_gives_every_other_defender_two_power_while_the_cb_is_fresh(defense, monkeypatch) -> None:
+    owner = (K.INSPIRE,)
+    offense = B if defense is A else A
+
+    def sim_for(scheme):
+        return simulator(owner if defense is A else (), owner if defense is B else (),
+                         offense=offense, scheme=scheme)
+
+    without_cb = _inputs(sim_for("rb_run"), "toss_run")  # D-line + LB
+    assert without_cb.power_delta("defense", DL) == without_cb.power_delta("defense", LB) == 2.0
+    with_cb = _inputs(sim_for("deep_pass"), "toss_run")  # S + CB
+    assert with_cb.power_delta("defense", SAF) == 2.0 and with_cb.power_delta("defense", CB) == 0.0
+    assert [(a.kind, a.team) for a in with_cb.activations] == [(K.INSPIRE, defense)]
+    _bars(monkeypatch, defense, CB, 3.0)
+    assert _inputs(sim_for("rb_run"), "toss_run").power_delta("defense", DL) == 2.0
+    _bars(monkeypatch, defense, CB, 2.5)
+    assert not _inputs(sim_for("rb_run"), "toss_run").activations
+
+
+@pytest.mark.parametrize("defense", (A, B))
+def test_sideline_help_powers_both_defenders_on_calls_without_its_cb(defense) -> None:
+    owner = (K.SIDELINE_HELP,)
+    offense = B if defense is A else A
+    for scheme, positions in (("rb_run", (DL, LB)), ("pa_pass", (SAF, LB)), ("medium_pass", (SAF, DL))):
+        sim = simulator(owner if defense is A else (), owner if defense is B else (),
+                        offense=offense, scheme=scheme)
+        inputs = _inputs(sim, "screen_pass")
+        assert [inputs.power_delta("defense", slot) for slot in positions] == [3.0, 3.0]
+        assert [(a.kind, a.team, a.value) for a in inputs.activations] == [(K.SIDELINE_HELP, defense, 3.0)]
+    for scheme in ("deep_pass", "screen_pass", "short_pass"):  # the CB is in these calls
+        sim = simulator(owner if defense is A else (), owner if defense is B else (),
+                        offense=offense, scheme=scheme)
+        assert not _inputs(sim, "screen_pass").activations
+    sim = simulator(owner if defense is A else (), owner if defense is B else (),
+                    offense=offense, scheme="rb_run")
+    estimate, plain = _estimate(sim, "screen_pass"), _no_perk_estimate(sim, "screen_pass")
+    assert estimate.matchup.defense > plain.matchup.defense
+    state = snap(sim, "screen_pass", yards=5.0)
+    assert last_play(state).play_result.defense_power == pytest.approx(estimate.matchup.defense)
+    assert fired(last_play(state), K.SIDELINE_HELP, defense)
+
+
+def test_sideline_corner_has_about_six_less_power_and_basic_stays_weakest() -> None:
+    from src.engine.football_player_catalog import (
+        PLAYER_TYPES_BY_ID, player_types_for_position, prospect_score_range,
+    )
+
+    sideline = PLAYER_TYPES_BY_ID["cb_dline_force_corner"]
+    others = [item.base_power for item in player_types_for_position(CB)
+              if item.specialist and item is not sideline]
+    assert 5 <= sum(others) / len(others) - sideline.base_power <= 7
+    basic = next(item for item in player_types_for_position(CB) if not item.specialist)
+    assert prospect_score_range(sideline)[0] > prospect_score_range(basic)[1]

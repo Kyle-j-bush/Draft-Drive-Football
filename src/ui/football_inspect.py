@@ -63,6 +63,7 @@ from src.ui.football_ui_kit import (
     rarity_label,
 )
 from src.ui.text import wrap_text_lines
+from src.ui.stat_text import format_power, format_power_change
 
 PANEL_WIDTH = 340
 PANEL_MAX_HEIGHT = 470
@@ -274,7 +275,7 @@ def draw_inspect_panel(
 def player_upgrade_effect(upgrade: FootballUpgrade) -> tuple[str, str]:
     """(stat key, compact value) shown on cards: '+1', '+10%', '-2%'."""
     if upgrade.stat is FootballUpgradeStat.POWER:
-        return "power", f"+{upgrade.amount:g}"
+        return "power", format_power_change(upgrade.amount)
     if upgrade.stat is FootballUpgradeStat.STAMINA:
         return "stamina", f"+{round(upgrade.amount * 100, 4):g}%"
     return "volatility", f"-{round(upgrade.amount * 100, 4):g}%"
@@ -336,7 +337,7 @@ def transfer_inspect(card: FootballShopCard, shop: FootballShopState,
         return InspectContent(title, card.rarity, card.cost, (
             ("Signed", f"{player_type.name} joined at {POSITION_NAMES[transfer.position]} for "
                        "the rest of the run."),
-            ("Stats", f"Power {player.power:g} · Volatility {player.volatility * 100:.0f}% · "
+            ("Stats", f"Power {format_power(player.power)} · Volatility {player.volatility * 100:.0f}% · "
                       f"Stamina {player.stamina * 100:.0f}%"),
             perk_row,
             ("", "One Transfer per position per run."),

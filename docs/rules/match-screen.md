@@ -127,6 +127,8 @@ Code: `src/ui/football_match_*.py`, `football_card_faces.py`. Spec for card face
 
 * A chip for every perk the human's roster carries, offense on the top row and defense
   below; limited perks have a status dot.
+* Momentum's chip shows its current bonus ("RB +3"); its status, the tooltip, and the
+  Depth Chart and player popup tag read "NOW +3" during a game.
 * Hover or focus shows a tooltip; click or Enter toggles a rules popup that takes keys and
   clicks until Esc, Enter, or a click outside closes it. It never makes a decision or
   advances a replay.

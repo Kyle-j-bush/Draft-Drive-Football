@@ -537,15 +537,14 @@ class KickingMixin:
         else:
             state = _advance_period_if_expired(state, self.rng)
         if state.status is FootballMatchStatus.IN_PROGRESS:
-            activations.extend(self._end_drive(
-                kicking_team, self.state.current_drive_defensive_scheme,
-                touchdown_scored=False,
+            self._end_drive(
+                kicking_team,
                 redeal=_redeals_hands(previous_period, state.period),
                 challengeable=blocked or (
                     decision is FootballFourthDownAction.FIELD_GOAL
                     and scoring_team is not kicking_team
                 ),
-            ))
+            )
             state = self._with_current_decks(state)
         self.state = _record_event(
             state,

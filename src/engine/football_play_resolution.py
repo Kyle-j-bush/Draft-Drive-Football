@@ -1,4 +1,4 @@
-"""Resolving an offensive snap: drive-start perks, Hot Route, and the play itself."""
+"""Resolving an offensive snap: drive-start perks and the play itself."""
 
 from __future__ import annotations
 
@@ -104,31 +104,6 @@ class PlayResolutionMixin:
             if isinstance(event.action, DefensiveSchemeAction):
                 return False
         return False
-
-    def _hot_route(self, offense: FootballTeamSide, scheme: DefensiveSchemeAction) -> bool:
-        """Hot Route (W1): discard the countered hand card with the lowest expected yards."""
-        deck = self._deck_for(offense, offensive=True)
-        force_fold = (
-            FootballPlayerPerkKind.FORCE_AND_FOLD in team_perks(self.state, _opponent(offense))
-            and DEFENSIVE_SCHEME_FAMILIES[scheme] is FootballCardFamily.SCREEN_PASS
-        )
-        countered = []
-        for index, card in enumerate(deck.hand):
-            definition = OFFENSIVE_PLAY_CATALOG.get(card.card_id)
-            if definition is None:
-                continue
-            if definition.family is DEFENSIVE_SCHEME_FAMILIES[scheme] or (
-                force_fold and definition.family is FootballCardFamily.TOSS_RUN
-            ):
-                expected = calculate_match_play_estimate(
-                    self.state, definition.action, scheme=scheme
-                ).expected_yards
-                countered.append((expected, index, card))
-        if not countered:
-            return False
-        _, _, card = min(countered, key=lambda item: (item[0], item[1]))
-        self._cycle_played_card(offense, offensive=True, card=card)
-        return True
 
     def resolve_offensive_play(
         self, play: OffensivePlayAction | str | None
@@ -309,10 +284,9 @@ class PlayResolutionMixin:
             elif big_play_roll < loss_chance + breakaway_chance:
                 yards = max(yards, self.rng.uniform(*profile.breakaway_yards))
                 breakaway = True
-        # Step 4c: Wrecking Ball (defense) wins over Second Gear (offense) on one play;
-        # Keep Read's no-loss Toss Run is protected and keeps Wrecking Ball unspent.
+        # Step 4c: Wrecking Ball (defense) wins over Second Gear (offense) on one play.
         if (
-            clean_run and pre.down >= 3 and not estimate.keep_read
+            clean_run and pre.down >= 3
             and unused(defense_perks, K.WRECKING_BALL, defensive_side, "game")
         ):
             before = yards
@@ -677,11 +651,11 @@ class PlayResolutionMixin:
             if drawn:
                 fire(K.SUDDEN_CHANGE, defensive_side, drawn)
         if drive_ended:
-            activations.extend(self._end_drive(
-                offensive_side, scheme, touchdown_scored=False,
+            self._end_drive(
+                offensive_side,
                 redeal=_redeals_hands(previous_period, next_state.period),
                 challengeable=turnover or turnover_on_downs,
-            ))
+            )
 
         result = FootballPlayResult(
             offensive_play=play,

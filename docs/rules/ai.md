@@ -16,15 +16,15 @@ controlling.
 | Kicks, fourth downs, overtime kicks | [kicks.md](kicks.md) |
 | Coin toss | [match-flow.md](match-flow.md) |
 
-The AI goes for two when it holds a Keep Read unused this half and a Toss Run card.
 
 ## Drafting
 
 A seeded weighted choice at every difficulty (`draft_weight`): a specialist weighs 1.0,
 plus 1.0 when its perk fits one of the coach pair's three favored deck families; a Basic
-weighs 0.6. A perk whose trigger names one family (`_PERK_TRIGGER_FAMILY`, e.g. Force &
-Fold: Screen calls) fits only that family; the rest fit every family their owner plays
-in. Earlier picks do not change the weights. Drafts and rosters stay deterministic from
+weighs 0.6. A perk whose trigger names one family (`_PERK_TRIGGER_FAMILY`, e.g. Deep
+Lock: Deep calls) fits only that family; Inspire fits every family and Sideline Help the
+calls that leave the CB out (`_PERK_FAMILIES`); the rest fit every family their owner
+plays in. Earlier picks do not change the weights. Drafts and rosters stay deterministic from
 their seeds.
 
 ## Building a rival (save format 9)
@@ -76,5 +76,8 @@ rivals buy no Uncommon, Rare, or Very Rare cards.
   card's own bars are valued for its 4 offensive players with `restored_drive_power` at a
   tired moment (the average drive's midpoint plus `ENERGY_CARD_EXTRA_LOST` bars per own
   bar, the AI's play rule).
+* A Rare Transfer adds the gap between its perk's worth and the current player's
+  (`perk_power`: the plan step 22C power perks by `PERK_POWER`, other specialist perks
+  2.0, Basic 0).
 * Discards are valued low on purpose (`OPPONENT_DISCARD_VALUE`) so the human normally
   picks a defense call from at least two cards.

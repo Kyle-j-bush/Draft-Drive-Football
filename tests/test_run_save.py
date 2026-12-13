@@ -271,9 +271,10 @@ def _continues_identically(controller: FootballGameController, seed: int, steps:
 
 
 def _perk_state_reached(controller: FootballGameController) -> str | None:
-    """'charge' when a perk charge or rest-of-drive effect is armed; 'green dog' mid-prompt."""
+    """'charge' when a rest-of-drive effect is armed or Momentum has grown; 'green dog'
+    mid-prompt."""
     from src.engine.football_enums import FootballPlayerPerkKind as K
-    from src.engine.football_perk_context import perk_history
+    from src.engine.football_perk_context import RB_FAMILIES, perk_history, team_perks
 
     if controller.state.human_decision is FootballHumanDecision.GREEN_DOG:
         return "green dog"
@@ -282,8 +283,8 @@ def _perk_state_reached(controller: FootballGameController) -> str | None:
         return None
     history = perk_history(match)
     for side in (match.possession,):
-        if history.deep_charge(side, armed_by_completion=False, whole_game=False) or (
-            history.deep_charge(side, armed_by_completion=True, whole_game=True)
+        if (
+            K.MOMENTUM in team_perks(match, side) and history.first_downs(side, RB_FAMILIES)
         ) or history.used(K.SCREEN_WALL, side, "drive") or history.used(
             K.CAPTAINS_ADJUSTMENT, side, "drive"
         ):
@@ -796,7 +797,7 @@ def test_unknown_ids_and_bad_shapes_raise_unsupported_save(path, value, fragment
 def test_canonical_checksum_ignores_formatting() -> None:
     payload = {"b": [1, 2], "a": {"z": 1.5, "y": "é"}}
     assert canonical_json(payload) == '{"a":{"y":"é","z":1.5},"b":[1,2]}'.encode()
-    assert migrations.CURRENT_SCHEMA_VERSION == 11
+    assert migrations.CURRENT_SCHEMA_VERSION == 12
 
 
 def test_persistence_package_does_not_import_pygame() -> None:
@@ -815,7 +816,8 @@ def test_persistence_package_does_not_import_pygame() -> None:
 
 
 def _half_limited_perk_fired_this_half(controller: FootballGameController):
-    """The Bait & Jump or Keep Read kind that fired earlier in the match's current half."""
+    """The Orbit Breakaway or Move the Sticks kind that fired earlier in the match's
+    current half."""
     from src.engine.football_enums import FootballPlayerPerkKind as K, FootballTeamSide
     from src.engine.football_perk_context import perk_history
 
@@ -823,14 +825,14 @@ def _half_limited_perk_fired_this_half(controller: FootballGameController):
     if not _match(controller) or match is None:
         return None
     history = perk_history(match)
-    for kind in (K.BAIT_AND_JUMP, K.KEEP_READ):
+    for kind in (K.ORBIT_BREAKAWAY, K.MOVE_THE_STICKS):
         if any(history.used(kind, side, "half") for side in FootballTeamSide):
             return kind
     return None
 
 
 @pytest.mark.slow
-def test_runs_continue_identically_after_bait_and_jump_or_keep_read_fired_this_half() -> None:
+def test_runs_continue_identically_after_a_once_per_half_perk_fired_this_half() -> None:
     """Saved mid-half after a once-per-half perk fired, the restored run plays on alike."""
     found = set()
     for seed in seeds_first((0, 1), 400):
@@ -958,16 +960,29 @@ def test_version_3_migration_avoids_the_human_team_name() -> None:
 
 @pytest.mark.parametrize("name", ("pre_22b_mid_draft", "pre_22b_mid_match"))
 def test_saves_from_before_partners_were_removed_load_and_continue(name: str) -> None:
-    """Real payloads written before plan step 22B (partners): player types are saved by
-    ID only, so they load unchanged at the same schema version and play on."""
+    """Real version 11 payloads written before plan step 22B (partners): player types
+    are saved by ID only, so they load and play on. Version 12 (plan step 22C) only
+    renames the players still named after a replaced type ('Route Technician'), who
+    now carry the new perk (Decoy)."""
     import gzip
+
+    from src.engine.football_enums import FootballPlayerPerkKind as K, FootballTeamSide
+    from src.engine.football_perk_context import team_perks
 
     path = Path(__file__).parent / "fixtures" / f"{name}_payload.json.gz"
     with gzip.open(path, "rt", encoding="utf-8") as handle:
-        data = json.load(handle)
-    assert "partner" not in json.dumps(data).lower()
-    assert migrate_payload(copy.deepcopy(data), CURRENT_SCHEMA_VERSION) == data
+        old = json.load(handle)
+    assert "partner" not in json.dumps(old).lower()
+    assert "Route Technician" in json.dumps(old)
+    data = migrate_payload({"run": copy.deepcopy(old)}, 11)["run"]
+    text = json.dumps(data)
+    assert "Route Technician" not in text and "Decoy Receiver" in text
+    assert "Vertical Architect" not in text and "A-Gap Plug" not in text
+    assert json.dumps(old).replace("Route Technician", "Decoy Receiver").replace(
+        "Vertical Architect", "Slow Starter").replace("A-Gap Plug", "Sprint Rusher") == text
     controller = FootballGameController.from_save_data(copy.deepcopy(data))
+    if name.endswith("match"):
+        assert K.DECOY in team_perks(controller.state.match, FootballTeamSide.TEAM_A)
     assert controller.to_save_data() == data
     expected = FootballRunPhase.PLAYER_DRAFT if name.endswith("draft") else FootballRunPhase.MATCH
     assert controller.state.phase is expected
@@ -978,3 +993,36 @@ def test_saves_from_before_partners_were_removed_load_and_continue(name: str) ->
             break
     assert controller.to_save_data() != before  # it played on
     _round_trip(controller)
+
+
+def test_version_11_match_events_drop_the_removed_perk_kinds() -> None:
+    """Plan step 22C: a version 11 match may record the seven removed perks; the 11 ->
+    12 step drops those activations (event and play result alike, the Challenge
+    snapshot included) and the match plays on."""
+    controller = _mid_match_controller()
+    current = json.loads(json.dumps(controller.to_save_data()))
+    old = copy.deepcopy(current)
+    removed = ("silent_count", "shot_setup", "keep_read", "hot_route", "hold_the_front",
+               "bait_and_jump", "force_and_fold")
+    for key in ("state", "challenge_snapshot"):
+        events = old["simulator"][key].get("match_events")
+        if not isinstance(events, list):
+            continue
+        play = next(event for event in events if event.get("play_result"))
+        for index, kind in enumerate(removed):
+            entry = [kind, "team_a"] if index % 2 else [kind, "team_b", 0.08]
+            play.setdefault("perk_activations", []).append(entry)
+            play["play_result"].setdefault("perk_activations", []).append(entry)
+        events[0].setdefault("perk_activations", []).append(["hot_route", "team_a"])
+    with pytest.raises(UnsupportedSave):
+        FootballGameController.from_save_data(copy.deepcopy(old))
+    migrated = migrate_payload({"run": old}, 11)["run"]
+    assert migrated == current
+    restored = FootballGameController.from_save_data(migrated)
+    original_choices, restored_choices = random.Random(3), random.Random(3)
+    for _ in range(60):
+        more = step(controller, original_choices)
+        assert step(restored, restored_choices) is more
+        if not more:
+            break
+    assert restored.to_save_data() == controller.to_save_data()

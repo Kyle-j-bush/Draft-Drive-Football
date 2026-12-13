@@ -23,11 +23,10 @@ DRAFT_DECK_FIT_WEIGHT = 1.0  # the perk's families are among the coach's three b
 
 _F, _K = FootballCardFamily, FootballPlayerPerkKind
 # Perks whose trigger names one play or defense-call family. Every other perk is
-# treated as mattering in each family its owner contributes to.
+# treated as mattering in each family its owner contributes to, except those in
+# _PERK_FAMILIES.
 _PERK_TRIGGER_FAMILY = {
     _K.MESH_READ: _F.TOSS_RUN,
-    _K.SHOT_SETUP: _F.DEEP_PASS,
-    _K.KEEP_READ: _F.TOSS_RUN,
     _K.ORBIT_BREAKAWAY: _F.SCREEN_PASS,
     _K.OUTLET_REPEAT: _F.SCREEN_PASS,
     _K.DOWNHILL: _F.INSIDE_RUN,
@@ -38,10 +37,17 @@ _PERK_TRIGGER_FAMILY = {
     _K.TEMPO_READ: _F.OPTION,
     _K.FOUR_MINUTE_DRILL: _F.INSIDE_RUN,
     _K.SCREEN_WALL: _F.PA_PASS,
-    _K.HOLD_THE_FRONT: _F.INSIDE_RUN,
-    _K.FORCE_AND_FOLD: _F.SCREEN_PASS,
     _K.DEEP_LOCK: _F.DEEP_PASS,
     _K.SAFETY_BLITZ: _F.OPTION,
+}
+# Perks that help on calls their owner is not part of: Inspire lifts the other
+# defender on every call; Sideline Help works only on calls without its CB.
+_PERK_FAMILIES = {
+    _K.INSPIRE: frozenset(_F),
+    _K.SIDELINE_HELP: frozenset(
+        family for family in _F
+        if FootballPosition.CORNERBACKS not in FOOTBALL_SCHEME_MATCHUPS[family][0]
+    ),
 }
 
 
@@ -93,6 +99,8 @@ def _perk_families(player_type: FootballPlayerType) -> frozenset[FootballCardFam
         return frozenset()
     if perk.kind in _PERK_TRIGGER_FAMILY:
         return frozenset((_PERK_TRIGGER_FAMILY[perk.kind],))
+    if perk.kind in _PERK_FAMILIES:
+        return _PERK_FAMILIES[perk.kind]
     offense = player_type.position in (
         FootballPosition.QB, FootballPosition.RB, FootballPosition.WR, FootballPosition.O_LINE,
     )

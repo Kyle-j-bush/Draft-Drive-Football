@@ -136,7 +136,7 @@ class ConversionsMixin:
             )
             incomplete = False
             turnover = False
-            if play in _PASS_PLAYS and not estimate.keep_read:
+            if play in _PASS_PLAYS:
                 roll = self.rng.random()
                 incomplete = roll < estimate.incomplete_probability
                 turnover = (
@@ -148,7 +148,7 @@ class ConversionsMixin:
                 )
             else:
                 turnover = self.rng.random() < estimate.turnover_probability
-            pass_turnover = play in _PASS_PLAYS and not estimate.keep_read
+            pass_turnover = play in _PASS_PLAYS
             if turnover and self.rng.random() < TWO_POINT_RETURN_TOUCHDOWN_CHANCE:
                 scoring_team = _opponent(team)
                 points = 2
@@ -199,10 +199,7 @@ class ConversionsMixin:
             state = _advance_period_if_expired(state, self.rng)
         if state.status is FootballMatchStatus.IN_PROGRESS:
             # The two-point try (or PAT) ends the scoring drive.
-            activations.extend(self._end_drive(
-                team, scheme, touchdown_scored=True,
-                redeal=_redeals_hands(previous_period, state.period),
-            ))
+            self._end_drive(team, redeal=_redeals_hands(previous_period, state.period))
             state = self._with_current_decks(state)
         self.state = _record_event(
             state,

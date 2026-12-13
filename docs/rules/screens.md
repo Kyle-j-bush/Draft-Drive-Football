@@ -24,6 +24,9 @@ pixels):
 * Shapes come from `pixel.py`: square corners with one notched pixel, bevel edges, hard
   shadows. Run screens draw the dithered `night_field`; nothing on it moves.
 * Sword = offense, shield = defense; stats keep the power, volatility, and stamina icons.
+* Player power shows at most one decimal on every screen (halves round up, whole numbers
+  stay whole: "53.6", "66"), always through `format_power` in `stat_text.py`; power
+  changes use `format_power_change` ("+0.5").
 * **AP** always has the gold whistle icon (`pixel` icon `whistle`, style's yellow) just
   before its amount: the shop wallet, every price button, NEXT DAY, slot unlock prices,
   coach upgrades, the "+N AP NEXT SHOP" line, and inspect panels. Never a coin; sentences

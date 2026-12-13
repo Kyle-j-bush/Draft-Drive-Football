@@ -13,6 +13,7 @@ import pytest
 from src.engine.football import FootballPerkActivation
 from src.engine.football_enums import (
     FootballAwaitedAction,
+    FootballPlayerPerkKind,
     FootballPosition,
     FootballTransferTier,
     FootballTurnoverType,
@@ -289,7 +290,7 @@ def test_shop_save_keeps_offer_stats_and_continues_identically() -> None:
 
 
 def test_version_seven_payload_migrates_unchanged() -> None:
-    assert CURRENT_SCHEMA_VERSION == 11
+    assert CURRENT_SCHEMA_VERSION == 12
     payload = {"run": {"shop": {"offers": {}}, "anything": [1, 2]}}
     # 7 -> 8 changes nothing; 8 -> 9 only adds the rival builder tag.
     assert migrate_payload(copy.deepcopy(payload), 7) == {
@@ -415,10 +416,6 @@ def test_wrecking_ball_stuffs_the_first_money_down_run_and_wins() -> None:
     assert not fired(play, K.PUSH_THE_PILE) and not fired(play, K.FALL_FORWARD)
     _money_down(sim, 3, 2.0)
     assert last_play(snap(sim, "rb_run", yards=4.0)).play_result.yards_gained > 0  # 1/game
-    keep = simulator((K.KEEP_READ,), (K.WRECKING_BALL,), scheme="deep_pass")
-    keep.state = replace(keep.state, down=3)
-    kept = last_play(snap(keep, "toss_run", yards=4.0))
-    assert kept.play_result.yards_gained == pytest.approx(4.0) and not fired(kept, K.WRECKING_BALL)
     early = simulator((), (K.WRECKING_BALL,), scheme="deep_pass")
     assert not fired(last_play(snap(early, "rb_run", yards=4.0)), K.WRECKING_BALL)
 
@@ -440,13 +437,12 @@ def test_film_study_stops_the_first_third_down_whatever_the_call() -> None:
     assert not calculate_match_play_estimate(sim.state, rb_run).matchup.scheme_matches_play  # 1/game
 
 
-def test_film_study_is_spent_on_a_stopped_play_and_silent_count_skips_it() -> None:
-    sim = simulator((K.SILENT_COUNT,), (K.FILM_STUDY,), scheme="rb_run")  # rb_run is stopped
+def test_film_study_is_spent_on_a_stopped_play() -> None:
+    sim = simulator((), (K.FILM_STUDY,), scheme="rb_run")  # rb_run is stopped
     _money_down(sim, 3, 6.0)
-    play = last_play(snap(sim, "rb_run", yards=2.0))
-    assert fired(play, K.FILM_STUDY, B) and not fired(play, K.SILENT_COUNT)
+    assert fired(last_play(snap(sim, "rb_run", yards=2.0)), K.FILM_STUDY, B)
     _money_down(sim, 3, 6.0)
-    assert fired(last_play(snap(sim, "rb_run", yards=2.0)), K.SILENT_COUNT, A)
+    assert not fired(last_play(snap(sim, "rb_run", yards=2.0)), K.FILM_STUDY)  # spent
 
 
 def test_house_call_returns_the_first_interception_for_a_touchdown() -> None:
@@ -662,3 +658,25 @@ def test_the_ribbon_sits_in_the_tiles_bottom_half_clear_of_the_helmet() -> None:
         ribbon = draw_transfer_ribbon(surface, tile, VERY_RARE)
         assert tile.contains(ribbon) and ribbon.top >= tile.centery
         assert ribbon.left <= tile.left + 6 and ribbon.bottom <= tile.bottom - 6  # above the accent bar
+
+
+def test_rare_transfers_of_the_replaced_types_carry_the_new_perks() -> None:
+    # Plan step 22C kept these type and card IDs but gave each a new perk and name.
+    new = {
+        "qb_oline_silent_count": ("Clutch Passer", FootballPlayerPerkKind.CLOSER),
+        "qb_wr_vertical_architect": ("Slow Starter", FootballPlayerPerkKind.WAKES_UP_LATE),
+        "rb_qb_option_keeper": ("Momentum Back", FootballPlayerPerkKind.MOMENTUM),
+        "wr_qb_route_technician": ("Decoy Receiver", FootballPlayerPerkKind.DECOY),
+        "dline_lb_a_gap_plug": ("Sprint Rusher", FootballPlayerPerkKind.FRESH_LEGS),
+        "cb_s_trail_corner": ("Captain Corner", FootballPlayerPerkKind.INSPIRE),
+        "cb_dline_force_corner": ("Coaching Corner", FootballPlayerPerkKind.SIDELINE_HELP),
+    }
+    cards = {card.transfer.type_id: card for card in TRANSFER_CATALOG
+             if card.transfer.tier is RARE and card.transfer.type_id in new}
+    assert set(cards) == set(new)
+    for type_id, (name, kind) in new.items():
+        player_type = PLAYER_TYPES_BY_ID[type_id]
+        assert player_type.name == name and player_type.perk.kind is kind
+        card = cards[type_id]
+        assert card.name.endswith(f"Transfer: {name}")
+        assert f"{name} ({player_type.perk.name})" in card.description

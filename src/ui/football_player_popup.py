@@ -25,7 +25,7 @@ from src.ui.football_coach_upgrade_details import coach_upgrade_short_line
 from src.ui.football_depth_chart import _comparison, player_back_rows
 from src.ui.football_player_draft_view import _draft_percentage
 from src.ui.football_player_perks import POSITION_SHORT, limit_label, perk_card_line, perk_rules
-from src.ui.football_shop_roster import format_power
+from src.ui.stat_text import format_power
 from src.ui.football_transfer_view import TIER_LABELS, draw_transfer_ribbon
 from src.ui.football_ui_kit import (
     fitted,
@@ -331,7 +331,7 @@ def draw_player_popup(
         ("stamina", start.stamina, now[2], True),
     )):
         row = pygame.Rect(stats.left + 12, stats.top + 24 + row_index * 28, stats.width - 24, 28)
-        base_text = _draft_percentage(round(base, 8)) if percentage else f"{base:g}"
+        base_text = _draft_percentage(round(base, 8)) if percentage else format_power(base)
         draw_stat_value(surface, stat, base_text, row, size=TEXT_19, midleft=row.midleft)
         shown, color = _comparison(current, base, lower_is_better=stat == "volatility", percentage=percentage)
         if not percentage:

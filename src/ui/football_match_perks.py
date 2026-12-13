@@ -2,8 +2,8 @@
 
 Everything reads the match state and the pure perk history; nothing here changes
 rules. The tray shows one chip per perk the human's roster carries (limited ones
-with a READY / USED / ARMED / IDLE dot), a hover tooltip, and a click popup with
-the full rules. The Read Keys panel shows the rival's offensive hand while the
+with a READY / USED dot, Momentum with its bonus so far), a hover tooltip, and a
+click popup with the full rules. The Read Keys panel shows the rival's offensive hand while the
 human picks a scheme; the Green Dog panel shows the active scheme and the hand
 schemes it may be swapped for (the decision buttons live in the outcome strip).
 """
@@ -46,17 +46,17 @@ from src.engine.football_decks import (
     BONUS_CARD_CATALOG,
     OFFENSIVE_PLAY_CATALOG,
 )
-from src.engine.football_perk_context import opponent, perk_history, team_perks
+from src.engine.football_perk_context import RB_FAMILIES, opponent, perk_history, team_perks
 from src.engine.football_player_catalog import FootballPerkLimit, FootballPlayerPerk
 from src.ui.football_card_faces import card_identity, draw_mini_face
 from src.ui.football_ui_kit import fitted, blit_text, mix, match_font, plain_font
 from src.ui.football_player_perks import POSITION_SHORT
 from src.ui.text import fit_text
 
-READY, USED, ARMED, IDLE = "READY", "USED", "ARMED", "IDLE"
+READY, USED = "READY", "USED"
 READ_KEYS_TITLE = "READ KEYS"
 GREEN_DOG_TITLE = "GREEN DOG"
-STATUS_COLORS = {READY: MATCH_GOOD, ARMED: MATCH_GOLD, USED: MATCH_MUTED, IDLE: MATCH_MUTED}
+STATUS_COLORS = {READY: MATCH_GOOD, USED: MATCH_MUTED}
 _SCOPES = {FootballPerkLimit.DRIVE: "drive", FootballPerkLimit.HALF: "half", FootballPerkLimit.GAME: "game"}
 
 
@@ -64,7 +64,7 @@ _SCOPES = {FootballPerkLimit.DRIVE: "drive", FootballPerkLimit.HALF: "half", Foo
 class PerkStatus:
     position: FootballPosition
     perk: FootballPlayerPerk
-    status: str  # READY, USED, ARMED, or IDLE
+    status: str  # READY or USED
 
 
 def limited_perk_statuses(match: FootballMatchState, side: FootballTeamSide) -> list[PerkStatus]:
@@ -75,28 +75,38 @@ def limited_perk_statuses(match: FootballMatchState, side: FootballTeamSide) -> 
     for kind, (position, perk) in sorted(
         team_perks(match, side).items(), key=lambda item: order.index(item[1][0])
     ):
-        if kind is FootballPlayerPerkKind.BAIT_AND_JUMP:
-            # Once per half, paid off by a charge from the rival's Deep catches.
-            if history.used(kind, side, "half"):
-                status = USED
-            elif history.deep_charge(opponent(side), armed_by_completion=True, whole_game=True):
-                status = ARMED
-            else:
-                status = IDLE
-            statuses.append(PerkStatus(position, perk, status))
-        elif perk.limit in _SCOPES:
+        if perk.limit in _SCOPES:
             used = history.used(kind, side, _SCOPES[perk.limit])
             statuses.append(PerkStatus(position, perk, USED if used else READY))
-        elif perk.limit is FootballPerkLimit.CHARGE:  # Shot Setup
-            armed = history.deep_charge(side, armed_by_completion=False, whole_game=False)
-            statuses.append(PerkStatus(position, perk, ARMED if armed else IDLE))
     return statuses
+
+
+def momentum_bonus(match: FootballMatchState, side: FootballTeamSide) -> float | None:
+    """The power Momentum gives the team's RB right now (None without Momentum):
+    +1 per RB-play first down or touchdown so far this game, up to its cap."""
+    entry = team_perks(match, side).get(FootballPlayerPerkKind.MOMENTUM)
+    if entry is None:
+        return None
+    perk = entry[1]
+    count = perk_history(match).first_downs(side, RB_FAMILIES)
+    return min(perk.value("cap"), perk.value("power") * count)
+
+
+def bonus_status(bonus: float) -> str:
+    """'NOW +3': Momentum's bonus so far, for tooltips and card backs."""
+    from src.ui.football_player_perks import momentum_bonus_text
+
+    return f"NOW {momentum_bonus_text(bonus)}"
 
 
 def perk_status_for(match: FootballMatchState | None, side: FootballTeamSide,
                     kind: FootballPlayerPerkKind) -> str | None:
+    """READY / USED for a limited perk, 'NOW +3' for Momentum, else None."""
     if match is None:
         return None
+    if kind is FootballPlayerPerkKind.MOMENTUM:
+        bonus = momentum_bonus(match, side)
+        return None if bonus is None else bonus_status(bonus)
     return next(
         (item.status for item in limited_perk_statuses(match, side) if item.perk.kind is kind), None
     )
@@ -120,8 +130,17 @@ class TrayPerk:
 
     position: FootballPosition
     perk: FootballPlayerPerk
-    status: str | None  # READY, USED, ARMED, or IDLE; None for always-on perks
+    status: str | None  # READY or USED; None for always-on perks
     transfer: bool = False  # the perk's player joined through a shop Transfer
+    bonus: float | None = None  # Momentum's power so far this game
+
+    @property
+    def chip_text(self) -> str:
+        """'RB', or 'RB +3' for Momentum once it has grown."""
+        from src.ui.football_player_perks import momentum_bonus_text
+
+        code = POSITION_SHORT[self.position]
+        return f"{code} {momentum_bonus_text(self.bonus)}" if self.bonus else code
 
     @property
     def key(self) -> tuple[str, str]:
@@ -133,8 +152,12 @@ def tray_perks(match: FootballMatchState, side: FootballTeamSide = FootballTeamS
     limited = {item.perk.kind: item.status for item in limited_perk_statuses(match, side)}
     order = list(FootballPosition)
     roster = match.team_a if side is FootballTeamSide.TEAM_A else match.team_b
+    bonus = momentum_bonus(match, side)
     return [
-        TrayPerk(position, perk, limited.get(kind), roster.players[position].transfer is not None)
+        TrayPerk(
+            position, perk, limited.get(kind), roster.players[position].transfer is not None,
+            bonus if kind is FootballPlayerPerkKind.MOMENTUM else None,
+        )
         for kind, (position, perk) in sorted(
             team_perks(match, side).items(), key=lambda item: order.index(item[1][0])
         )
@@ -148,13 +171,15 @@ def tray_layout(rect: pygame.Rect, perks: list[TrayPerk]) -> tuple[pygame.Rect, 
     label.midleft = (rect.left, rect.centery)
     left = label.right + 6
     rows = (rect.top, rect.top + TRAY_CHIP_HEIGHT + TRAY_ROW_GAP)
-    counts = [0, 0]
+    chip_font = plain_font(TRAY_FONT_SIZE)
+    edges = [left, left]
     chips = []
     for item in perks:
         row = 0 if item.position in OFFENSE_POSITIONS else 1
-        x = left + counts[row] * (TRAY_CHIP_WIDTH + TRAY_CHIP_GAP)
-        counts[row] += 1
-        chips.append(pygame.Rect(x, rows[row], TRAY_CHIP_WIDTH, TRAY_CHIP_HEIGHT))
+        # A chip grows only when its text (Momentum's 'RB +3') needs more room.
+        width = max(TRAY_CHIP_WIDTH, chip_font.size(item.chip_text)[0] + 16)
+        chips.append(pygame.Rect(edges[row], rows[row], width, TRAY_CHIP_HEIGHT))
+        edges[row] += width + TRAY_CHIP_GAP
     return label, chips
 
 
@@ -177,17 +202,18 @@ def draw_perk_tray(
               center=label_rect.center)
     font = plain_font(TRAY_FONT_SIZE)
     for index, (item, chip) in enumerate(zip(perks, chip_rects)):
-        text = POSITION_SHORT[item.position]
+        text = item.chip_text
         lit = index in (hovered, open_index)
-        # A ready perk's chip is green, an armed one gold; always-on chips are plain.
-        live = item.status in (READY, ARMED)
+        # A ready perk's chip is green; always-on chips are plain (Momentum's bonus gold).
+        live = item.status == READY
         color = STATUS_COLORS[item.status] if item.status is not None else MATCH_PANEL_EDGE
         edge = color if live or item.status is None else MATCH_PANEL_EDGE_SOFT
         fill = mix(MATCH_PANEL_DEEP, color, 0.3) if live else MATCH_PANEL_DEEP
         pixel.rect(surface, MATCH_PANEL_HIGH if lit else fill, chip)
         pixel.rect(surface, edge, chip, STROKE_2)
         if item.status is None:
-            blit_text(surface, font, text, MATCH_TEXT, chip, center=chip.center)
+            blit_text(surface, font, text, MATCH_GOLD if item.bonus else MATCH_TEXT, chip,
+                      center=chip.center)
         else:
             pixel.rect(surface, color, (chip.left + 7, chip.centery - 3, 6, 6))
             blit_text(surface, font, text, MATCH_TEXT if live else MATCH_MUTED, chip,
@@ -198,7 +224,9 @@ def draw_perk_tray(
 
 
 def tray_status_text(item: TrayPerk) -> str:
-    return item.status if item.status is not None else ALWAYS_ON
+    if item.status is not None:
+        return item.status
+    return bonus_status(item.bonus) if item.bonus is not None else ALWAYS_ON
 
 
 def tray_tooltip_lines(item: TrayPerk) -> tuple[str, str, str]:
@@ -209,6 +237,13 @@ def tray_tooltip_lines(item: TrayPerk) -> tuple[str, str, str]:
     meta += [text for text in (limit_label(item.perk),) if text]
     meta.append(tray_status_text(item))
     return item.perk.name.upper(), " · ".join(meta), perk_card_line(item.perk)
+
+
+def _status_color(item: TrayPerk):
+    """Green for a ready perk, gold for a grown Momentum, else muted."""
+    if item.status == READY:
+        return MATCH_GOOD
+    return MATCH_GOLD if item.bonus else MATCH_MUTED
 
 
 def draw_tray_tooltip(surface: pygame.Surface, item: TrayPerk, anchor: pygame.Rect, top: int) -> pygame.Rect:
@@ -223,7 +258,7 @@ def draw_tray_tooltip(surface: pygame.Surface, item: TrayPerk, anchor: pygame.Re
     rect.left = max(rect.left, 12)
     pixel.small_panel(surface, rect, MATCH_PANEL_DEEP, MATCH_PANEL_EDGE)
     name_rect = blit_text(surface, name_font, name, MATCH_GOLD, rect, topleft=(rect.left + 14, rect.top + 6))
-    color = STATUS_COLORS.get(item.status, MATCH_MUTED) if item.status in (READY, ARMED) else MATCH_MUTED
+    color = _status_color(item)
     blit_text(surface, meta_font, meta, color, rect, midleft=(name_rect.right + gap, name_rect.centery + 1))
     blit_text(surface, line_font, line, MATCH_TEXT, rect, topleft=(rect.left + 14, rect.top + 27))
     return rect
@@ -270,9 +305,7 @@ def draw_perk_popup(surface: pygame.Surface, item: TrayPerk, match: FootballMatc
     text = f"STATUS  {tray_status_text(item)}"
     chip = pygame.Rect(inner.left, inner.bottom - 20, chip_font.size(text)[0] + 14, 20)
     pixel.rect(surface, MATCH_PANEL_DEEP, chip, border_radius=RADIUS_10)
-    color = MATCH_TEXT
-    if item.status is not None:
-        color = STATUS_COLORS[item.status] if item.status in (READY, ARMED) else MATCH_MUTED
+    color = MATCH_TEXT if item.status is None and not item.bonus else _status_color(item)
     blit_text(surface, chip_font, text, color, chip.inflate(2, 2), center=chip.center)
     return rect
 

@@ -135,7 +135,7 @@ def test_play_log_lists_the_perks_on_each_play(tmp_path: Path) -> None:
 
 def test_preview_notes_tray_and_depth_chart_badges_fit(tmp_path: Path) -> None:
     desktop, controller, simulator = _scenario(
-        tmp_path, (K.CHECKDOWN, K.PULL_LEAD, K.PYLON_REACH, K.SHOT_SETUP, K.TIP_DRILL), (),
+        tmp_path, (K.CHECKDOWN, K.PULL_LEAD, K.PYLON_REACH, K.CLOSER, K.TIP_DRILL), (),
     )
     _select(simulator, "screen_pass")
     ensure_in_hand(simulator, A, "deep_pass")
@@ -152,7 +152,7 @@ def test_preview_notes_tray_and_depth_chart_badges_fit(tmp_path: Path) -> None:
     screen_card = hand.card_preview(match, "screen_pass")
     assert any("+2 yd" in line for line in screen_card.tooltip)  # Short Pass preview
     assert screen_card.perk_positions
-    assert "PERKS" in texts and {"QB", "WR", "S"} <= set(texts)  # the tray's limited perks
+    assert "PERKS" in texts and {"QB", "RB", "WR", "OL", "S"} <= set(texts)  # the tray
     screen = desktop.run_screen.match_screen
     screen.open_depth_chart()
     with text_audit() as records:
@@ -160,9 +160,40 @@ def test_preview_notes_tray_and_depth_chart_badges_fit(tmp_path: Path) -> None:
     _assert_text_fits(records)
     depth = _texts(records)
     # The Depth Chart shows the run roster; its limited perks carry live match badges.
-    badges = [text for text in depth if text.split(" ")[0] in ("1/DRIVE", "1/HALF", "1/GAME", "CHARGE")]
+    badges = [text for text in depth if text.split(" ")[0] in ("1/DRIVE", "1/HALF", "1/GAME")]
     # (Players this scenario swapped out of the match roster show no live badge.)
-    assert any(text.split(" ")[-1] in ("READY", "USED", "ARMED", "IDLE") for text in badges)
+    assert any(text.split(" ")[-1] in ("READY", "USED") for text in badges)
+
+
+def test_momentum_bonus_shows_on_the_tray_tooltip_popup_and_depth_chart(tmp_path: Path) -> None:
+    """Momentum's bonus so far ('+1') is on its tray chip, tooltip, rules popup,
+    and the in-match Depth Chart; the Depth Chart lists the run roster, so the
+    scenario's Momentum Back is put there too."""
+    from src.ui.football_match_perks import (
+        draw_perk_popup, tray_perks, tray_status_text, tray_tooltip_lines,
+    )
+
+    desktop, controller, simulator = _scenario(tmp_path, (K.MOMENTUM,), ())
+    shop = controller._shop
+    shop._roster = _with_perks(shop.roster, K.MOMENTUM)
+    _select(simulator, "pa_pass")
+    texts = _texts(_show(desktop))
+    assert "RB" in texts and "RB +1" not in texts  # no first down yet
+    snap(simulator, "screen_pass", yards=12.0)  # an RB play earns a first down
+    texts = _texts(_show(desktop))
+    assert "RB +1" in texts
+    item = next(item for item in tray_perks(controller.state.match) if item.perk.kind is K.MOMENTUM)
+    assert item.bonus == 1 and tray_status_text(item) == "NOW +1"
+    assert tray_tooltip_lines(item)[1] == "RB · UP TO +5 · NOW +1"
+    with text_audit() as records:
+        draw_perk_popup(_surface(), item, controller.state.match, (40, 40))
+    _assert_text_fits(records)
+    assert "STATUS  NOW +1" in _texts(records)
+    desktop.run_screen.match_screen.open_depth_chart()
+    with text_audit() as records:
+        desktop.router.draw(_surface())
+    _assert_text_fits(records)
+    assert "UP TO +5 NOW +1" in _texts(records)
 
 
 def test_read_keys_shows_the_rival_hand_toggles_with_r_and_closes_on_the_scheme(tmp_path: Path) -> None:
@@ -350,7 +381,11 @@ def test_depth_chart_fronts_show_every_perk_name_in_full_with_each_status(tmp_pa
     shop = desktop.football_controller._shop
     screen = desktop.run_screen.match_screen
     screen.open_depth_chart()
-    for status in ("READY", "USED", "ARMED", "IDLE"):
+    from src.ui.football_player_perks import limit_label
+
+    # Every tagged perk gets the forced status (really only limited perks and
+    # Momentum's 'NOW +3' have one), so each tag is checked at its widest.
+    for status in ("READY", "USED", "NOW +3"):
         monkeypatch.setattr(depth_chart, "perk_status_for", lambda *_args, _status=status: _status)
         for roster in _specialist_rosters(shop.roster):
             shop._roster = roster
@@ -359,9 +394,9 @@ def test_depth_chart_fronts_show_every_perk_name_in_full_with_each_status(tmp_pa
                 desktop.router.draw(_surface())
             _assert_text_fits(records)
             _assert_full_perk_names(records, roster)
-            limited = [p for p in roster.players.values()
-                       if PLAYER_TYPES_BY_PERK_ID[p.player_type_id].perk.limit.value != "every"]
-            assert sum(text.endswith(f" {status}") for text in _texts(records)) == len(limited)
+            tagged = [p for p in roster.players.values()
+                      if limit_label(PLAYER_TYPES_BY_PERK_ID[p.player_type_id].perk)]
+            assert sum(text.endswith(f" {status}") for text in _texts(records)) == len(tagged)
 
 
 def test_perk_heading_shrinks_then_stacks_without_shortening_the_name() -> None:
