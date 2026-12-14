@@ -452,10 +452,12 @@ class _GridRNG:
 
 def _group_shares(week: int) -> Counter:
     """Each group's share of a Plays & Schemes slot, from an exact grid of rolls
-    (Remove One Card already used this visit, so it takes no pre-roll)."""
+    (Remove One Card and both card upgrades already used this visit, so they take no
+    pre-roll)."""
     shop = FootballShop(_roster("Shop"), seed=1, game_number=week)
-    removal = next(card for card in shop._catalogs[FootballShopSection.PLAYS_SCHEMES] if card.is_removal)
-    shop._purchased[(FootballShopSection.PLAYS_SCHEMES, removal.card_id)] = removal
+    for service in shop._catalogs[FootballShopSection.PLAYS_SCHEMES]:
+        if service.is_card_pick:
+            shop._purchased[(FootballShopSection.PLAYS_SCHEMES, service.card_id)] = service
     groups = [g for g in PLAY_SCHEME_GROUP_WEIGHTS if shop._game_number >= {
         R.COMMON: 1, R.UNCOMMON: 3, R.RARE: 5, R.VERY_RARE: 7}[g[0]]]
     total = sum(PLAY_SCHEME_GROUP_WEIGHTS[g] for g in groups)
@@ -502,7 +504,7 @@ def test_a_match_holding_the_new_cards_round_trips_and_continues_identically() -
     from src.persistence.migrations import CURRENT_SCHEMA_VERSION
     from tests.football_run_driver import new_controller, step
 
-    assert CURRENT_SCHEMA_VERSION == 13
+    assert CURRENT_SCHEMA_VERSION == 14
     controller = new_controller(3)
     rng = random.Random(3)
     while controller.state.match is None:

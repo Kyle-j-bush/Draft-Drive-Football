@@ -20,6 +20,7 @@ steps).
 | 11 | coin toss and college overtime: the simulator's `toss_rng`; a match saved in the old sudden-death overtime goes to a fresh round 1 with its toss pending |
 | 12 | the seven plan step 22C power perks: `_migrate_11_to_12` drops the removed perk kinds from match-event activations and renames players still carrying an old type name (IDs unchanged) |
 | 13 | plan step 22F's coach upgrades: `_migrate_12_to_13` drops Huddle Up (`huddle_up`) and Option Fit Clinic (`pattern_match`) from the shop's owned upgrades and purchases, empties an offer slot holding one, and drops them from both teams' upgrades in the live match and the Challenge snapshot |
+| 14 | plan step 22G: a card copy may carry `upgrades` (`[copy id, card id, [upgrades]]`), a player `games_played`, and the shop's `pending_removal` may be a card upgrade. `_migrate_13_to_14` renames players still named Mesh Reader / Green-Dog Blitzer (Hot Hand QB / Late Bloomer), drops Mesh Read and Green Dog activations from match events (live match and Challenge snapshot), turns a pending Green Dog decision into the rival's next play (the load plays on to the human's next choice), and gives each Late Bloomer on the run's roster (and both teams of a live match) a games-played count equal to the games the run has played, keeping its saved power |
 
 ## Playtest log
 
@@ -32,3 +33,6 @@ How to use it: [playtest-checklist.md](../playtest-checklist.md).
 * Active time pauses for the pause menu, an unfocused or minimized window, and 120 s
   without input (`ActiveClock`); wall time is kept too.
 * Any recorder error only stops the log.
+* A shop segment lists card upgrades (`card_upgrades`: upgrade, card id, cost) beside
+  removals; the decision counts add `start_card_upgrade`, `upgrade_card`, and
+  `cancel_card_upgrade`.

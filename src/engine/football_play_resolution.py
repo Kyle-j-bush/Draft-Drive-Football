@@ -146,7 +146,7 @@ class PlayResolutionMixin:
         defense_family = DEFENSIVE_SCHEME_FAMILIES[scheme]
         offense_slots = play_definition.contributors
         defense_slots = DEFENSIVE_SCHEME_CATALOG[scheme.value].contributors
-        estimate = calculate_match_play_estimate(pre, play, scheme=scheme)
+        estimate = calculate_match_play_estimate(pre, play, scheme=scheme, offense_copy=selected_card)
         activations: list[FootballPerkActivation] = list(estimate.player_perks)
 
         def fire(kind, team, value=0.0) -> None:
@@ -587,13 +587,6 @@ class PlayResolutionMixin:
             fire(K.OUTLET_REPEAT, offensive_side)
         else:
             self._cycle_played_card(offensive_side, offensive=True, card=selected_card)
-        perk = unused(offense_perks, K.MESH_READ, offensive_side, "drive")
-        if (
-            perk is not None and clean_run and family is FootballCardFamily.TOSS_RUN
-            and yards >= perk.value("yards")
-        ):
-            if self._pull_family_card(offensive_side, FootballCardFamily.PA_PASS):
-                fire(K.MESH_READ, offensive_side, 1)
         perk = unused(offense_perks, K.OPTION_LEDGER, offensive_side, "game")
         if perk is not None:
             families = {snap.family for snap in history.drive_snaps(offensive_side)}
@@ -690,10 +683,6 @@ class PlayResolutionMixin:
         )
         if after_safety_kickoff and self.state.period == previous_period:
             self.state = self._resolve_kickoff(self.state, offensive_side)
-        self._offer_green_dog(
-            pre, defensive_side, converted=pre.down >= 3 and first_down,
-            previous_period=previous_period,
-        )
         return self._finish_play_action(
             self.state,
             offensive_side,

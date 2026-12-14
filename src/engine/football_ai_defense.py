@@ -1,4 +1,4 @@
-"""AI defense: the drive-start call, the habit guess, Green Dog, and Hard's mid-drive change."""
+"""AI defense: the drive-start call, the habit guess, and Hard's mid-drive change."""
 
 from __future__ import annotations
 
@@ -12,11 +12,12 @@ from src.engine.football_ai_settings import (
     FootballAIDifficulty,
     expected_call_effect_power,
 )
+from src.engine.football import FootballCardCopy
+from src.engine.football_card_upgrades import active_call_copy, best_copy, copy_upgrade_power
 from src.engine.football_decks import DEFENSIVE_SCHEME_CATALOG, OFFENSIVE_PLAY_CATALOG
 from src.engine.football_enums import (
     DEFENSIVE_SCHEME_FAMILIES,
     DefensiveSchemeAction,
-    FootballAwaitedAction,
     FootballCardEffect,
     FootballCardFamily,
     FootballPlayerPerkKind,
@@ -42,35 +43,6 @@ DRIVE_LONG_CALL_EFFECTS = frozenset((
 
 class AIDefenseMixin:
     """Defense-call choices for ``FootballAI``."""
-
-    def choose_green_dog(self, state: FootballMatchState) -> str | None:
-        """Green Dog (L6): swap to the best hand scheme when it outscores the active one.
-
-        Every difficulty uses the same estimate-based rule; the answer is a
-        scheme card copy id from this AI's defensive hand, or None to decline.
-        """
-        if (
-            state.awaited_action is not FootballAwaitedAction.GREEN_DOG_DECISION
-            or state.possession is self.team_side
-        ):
-            raise ValueError("AI can answer Green Dog only for its own defense.")
-        active = state.current_drive_defensive_scheme
-        deck = self._deck_for_state(state, offensive=False)
-        if active is None or not deck.hand:
-            return None
-        offense = self._roster_for_side(state, self._opponent(self.team_side))
-        defense = self._roster_for_side(state, self.team_side)
-
-        def score(scheme: DefensiveSchemeAction) -> float:
-            return self._hard_defensive_scheme_score(state, scheme, offense, defense)
-
-        best = max(
-            deck.hand,
-            key=lambda card: (score(DEFENSIVE_SCHEME_CATALOG[card.card_id].action), -deck.hand.index(card)),
-        )
-        if score(DEFENSIVE_SCHEME_CATALOG[best.card_id].action) > score(active) + 1e-9:
-            return best.copy_id
-        return None
 
     def revealed_rival_plays(
         self, state: FootballMatchState
@@ -121,6 +93,7 @@ class AIDefenseMixin:
         state: FootballMatchState,
         guess: dict[FootballCardFamily, float],
         scheme: DefensiveSchemeAction,
+        copy: FootballCardCopy | None = None,
     ) -> float:
         """How good ``scheme`` is for the rival's next snap.
 
@@ -130,12 +103,14 @@ class AIDefenseMixin:
         (with no habit weight it is exactly the old Hard score).
         """
         family = DEFENSIVE_SCHEME_FAMILIES[scheme]
+        # The AI's own copy's card upgrades (plan step 22G), as power per defender.
+        upgrade = copy_upgrade_power(copy)
         if self.difficulty is not FootballAIDifficulty.HARD:
             # A call's own effect (plan step 22D) breaks near-ties: strong early
             # always helps a drive's first snaps, 3rd down only on those downs.
-            return guess[family] + STANDARD_CALL_EFFECT_WEIGHT * expected_call_effect_power(
+            return guess[family] + STANDARD_CALL_EFFECT_WEIGHT * (expected_call_effect_power(
                 DEFENSIVE_SCHEME_CATALOG[scheme.value].effect
-            )
+            ) + upgrade)
         scale = sum(self._situation_score(state, item) for item in FootballCardFamily)
         offense = self._roster_for_side(state, self._opponent(self.team_side))
         defense = self._roster_for_side(state, self.team_side)
@@ -147,6 +122,8 @@ class AIDefenseMixin:
             drive_long = HARD_CALL_EFFECT_YARDS_WEIGHT * (
                 2 * POWER_YARDAGE_MULTIPLIER * expected_call_effect_power(effect)
             )
+        if upgrade:
+            drive_long += HARD_CALL_EFFECT_YARDS_WEIGHT * 2 * POWER_YARDAGE_MULTIPLIER * upgrade
         return self._hard_defensive_scheme_score(
             state, scheme, offense, defense, likely=scale * guess[family],
         ) + drive_long
@@ -168,7 +145,10 @@ class AIDefenseMixin:
                 guess[DEFENSIVE_SCHEME_FAMILIES[scheme]] + EASY_GUESS_FLOOR for scheme in schemes
             ]
             return self._rng.choices(schemes, weights=weights)[0]
-        values = [self._call_value(state, guess, scheme) for scheme in schemes]
+        hand = self._deck_for_state(state, offensive=False).hand
+        values = [
+            self._call_value(state, guess, scheme, best_copy(hand, scheme)) for scheme in schemes
+        ]
         return schemes[values.index(max(values))]
 
     def choose_defense_reset(self, state: FootballMatchState) -> str | None:
@@ -187,9 +167,9 @@ class AIDefenseMixin:
         active = state.current_drive_defensive_scheme
         deck = self._deck_for_state(state, offensive=False)
         guess = self.offense_guess(state)
-        current = self._call_value(state, guess, active)
+        current = self._call_value(state, guess, active, active_call_copy(state))
         values = [
-            self._call_value(state, guess, DEFENSIVE_SCHEME_CATALOG[card.card_id].action)
+            self._call_value(state, guess, DEFENSIVE_SCHEME_CATALOG[card.card_id].action, card)
             for card in deck.hand
         ]
         best = max(values)
@@ -229,8 +209,7 @@ class AIDefenseMixin:
         likely: float | None = None,
     ) -> float:
         """Hard's matchup score for a call; ``likely`` replaces the down-and-distance
-        term (``_likely_offensive_play_score``) when given. Green Dog uses the
-        plain form."""
+        term (``_likely_offensive_play_score``) when given."""
         if likely is None:
             likely = self._likely_offensive_play_score(state, scheme)
         _, counters = matchup_for_scheme(scheme)

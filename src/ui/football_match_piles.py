@@ -177,5 +177,6 @@ def _draw_discard_top(
     top = rect.move(0, -6)
     if len(deck.discard_pile) > 1:
         pixel.rect(surface, MATCH_PANEL_HIGH, top.move(4, 3), border_radius=RADIUS_8)
-    _name, _, identity = card_label(deck.discard_pile[-1], offensive)
-    draw_mini_face(surface, top, identity)
+    card = deck.discard_pile[-1]
+    _name, _, identity = card_label(card, offensive)
+    draw_mini_face(surface, top, identity, upgrades=card.upgrades)

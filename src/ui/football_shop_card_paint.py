@@ -376,10 +376,13 @@ class ShopCardPaintMixin:
                     hovered: bool, pressed: bool) -> None:
         rect, highlighted = self._frame(surface, button, slot, hovered, pressed)
         card = slot.card
-        definition = None if card.is_removal else (card.bonus_card or card.football_card)
+        definition = None if card.is_card_pick else (card.bonus_card or card.football_card)
+        if card.card_upgrade is not None:
+            line = "ALL UPGRADED" if slot.disabled_reason else "PICK ANY COPY"
+        else:
+            line = "DECKS AT MINIMUM" if slot.disabled_reason else "PICK ANY COPY"
         draw_play_card_face(surface, rect, definition, card.rarity, bottom_gap=PLAY_BOTTOM_GAP,
-                            service_line="DECKS AT MINIMUM" if slot.disabled_reason else "PICK ANY COPY",
-                            selected=highlighted)
+                            service_line=line, selected=highlighted, service=card.card_upgrade)
         if highlighted:
             pixel.selection_arrow(surface, rect)
         self._finish_card(surface, rect, slot, button, highlighted, pressed)

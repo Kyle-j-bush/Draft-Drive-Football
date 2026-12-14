@@ -21,6 +21,7 @@ from src.engine.football_ai_settings import FootballAIDifficulty
 from src.engine.football_appearance import POSITION_ART, FootballPlayerAppearance
 from src.engine.football_controller import FootballGameController
 from src.engine.football_run_state import FootballHumanDecision
+from src.engine.football_card_upgrades import upgradable
 from src.engine.football_shop_models import MIN_PLAYBOOK_DECK_SIZE
 
 
@@ -76,6 +77,16 @@ def _appearance(position: FootballPosition, rng: random.Random) -> FootballPlaye
 def _shop_step(controller: FootballGameController, rng: random.Random) -> None:
     shop = controller.state.shop
     assert shop is not None
+    if shop.pending_removal is not None and shop.pending_removal.card_upgrade is not None:
+        upgrade = shop.pending_removal.card_upgrade
+        targets = [
+            card for card in shop.offensive_deck + shop.defensive_deck if upgradable(card, upgrade)
+        ]
+        if targets and rng.random() < 0.7:
+            controller.upgrade_owned_card(rng.choice(targets).copy_id)
+        else:
+            controller.cancel_card_removal()
+        return
     if shop.pending_removal is not None:
         removable = [
             card
@@ -154,12 +165,6 @@ def step(controller: FootballGameController, rng: random.Random) -> bool:
         assert match is not None and match.team_a_defense_deck is not None
         hand = match.team_a_defense_deck.hand
         controller.choose_defensive_scheme(rng.choice(hand).copy_id if hand else None)
-    elif decision is FootballHumanDecision.GREEN_DOG:
-        assert match is not None and match.team_a_defense_deck is not None
-        hand = match.team_a_defense_deck.hand
-        controller.respond_to_green_dog(
-            rng.choice(hand).copy_id if hand and rng.random() < 0.5 else None
-        )
     elif decision is FootballHumanDecision.FOURTH_DOWN:
         # Mostly sensible calls (so seeded runs last long enough to reach late-run
         # phases), with a random call now and then.

@@ -18,6 +18,12 @@ saved (no format bump).
 * Every drive, halftime, and each overtime round start everyone at 4 bars.
 * Kicks, two-point tries, and Challenge-overturned snaps cost nothing and are not
   rest.
+* No-Tire Upgrade (plan step 22G): a play copy with it costs its two contributors
+  nothing when played (no Tires extra either); a call copy with it costs its two
+  defenders nothing on each rival snap while it is in force (`no_tire_copy_ids`, read
+  from the owned decks; the call in force from `active_scheme_copy_id`). Rest is
+  unchanged. A rival call's No-Tire shows nowhere: the rival's defenders' bars are
+  hidden as always.
 * Go-For-It Coach (plan step 22F): a 4th-down play (the down before the snap, from the
   previous event) of the team that owns it costs its two contributors nothing (no
   Tires extra either); everyone else is as usual. Rebuilt from events like the rest.

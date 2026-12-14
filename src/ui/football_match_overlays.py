@@ -9,6 +9,7 @@ from src.engine.football import FootballMatchState
 from src.engine.football_enums import FootballFourthDownAction
 from src.engine.football_run_state import FootballGameControllerState
 from src.ui import pixel
+from src.ui.football_card_faces import upgrade_sentences
 from src.ui.football_match_interaction import HandEvent, HandEventKind
 from src.ui.football_match_kick import (
     KICK_CONFIRM,
@@ -435,16 +436,19 @@ class MatchOverlaysMixin:
         self.card_tip.shown_key = shown
         if shown is None:
             return
-        _copy_id, card_id, anchor = next(
+        copy_id, card_id, anchor = next(
             target for target in targets.values() if target[0] == shown
         )
-        lines = self.hand.card_tooltip(display, card_id)
+        lines = self.hand.card_tooltip(display, card_id, copy_id)
         if not lines:
             return
         definition = OFFENSIVE_PLAY_CATALOG[card_id]
         effect = effect_text(definition)  # a plan step 22D card's effect, one sentence
+        copy = self.hand.hand_copy(display, copy_id)
+        # Plan step 22G: one sentence for each of the copy's card upgrades.
+        body = " ".join((definition.description, *((effect,) if effect else ()),
+                         *upgrade_sentences(copy.upgrades if copy is not None else ())))
         self.card_tip_rect = draw_card_tooltip(
             surface, lines, anchor, right_limit=surface.get_width() - 8,
-            title=definition.name,
-            body=f"{definition.description} {effect}" if effect else definition.description,
+            title=definition.name, body=body,
         )

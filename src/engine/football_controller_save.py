@@ -10,7 +10,7 @@ from src.engine.football_ai_settings import FootballAIDifficulty
 from src.engine.football_ai_shop import RIVAL_BUILDER_VERSION
 from src.engine.football_ai_teams import validate_run_ai_teams
 from src.engine.football_appearance import POSITION_ART, FootballPlayerAppearance
-from src.engine.football_enums import FootballPosition
+from src.engine.football_enums import FootballMatchStatus, FootballPosition
 from src.engine.football_playoffs import FootballPlayoffBracket
 from src.engine.football_roster import FootballPlayer
 from src.engine.football_run_state import (
@@ -242,4 +242,13 @@ class ControllerSaveMixin:
             raise UnsupportedSave("A run past the draft must have a shop.")
         if controller._phase is FootballRunPhase.MATCH and controller._simulator is None:
             raise UnsupportedSave("A run in a match must have a match.")
+        if (
+            controller._phase is FootballRunPhase.MATCH
+            and controller._simulator.state.status is FootballMatchStatus.IN_PROGRESS
+            and controller._human_decision(controller._simulator.state) is None
+        ):
+            # Only a save from before plan step 22G stops on the rival's turn (its
+            # Green Dog decision became the rival's next play): play on as the
+            # decision would have, to the human's next choice.
+            controller._advance_match()
         return controller

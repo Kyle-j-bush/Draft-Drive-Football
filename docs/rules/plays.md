@@ -88,7 +88,7 @@ difference. Defense-call cycles: [defense.md](defense.md#call-cycles-plan-step-2
   applies it everywhere: resolution, YDS LIVE and the tooltip (the blind estimate),
   and every AI offensive choice. Its situation (`snap_situation`) is the down, period,
   clock, score, field position, and the offense's snap number in the drive (from
-  `perk_history`, so a Green Dog swap or Hard's change doesn't restart it). Nothing is
+  `perk_history`, so Hard's change doesn't restart it). Nothing is
   saved.
 
 ## Grows each time you run it (plan step 22E)
@@ -175,7 +175,12 @@ tries, kicks, and bonus cards are not snaps.
   score, the two-point card). Fourth-down choices never read it.
 * Preview notes keep only perks whose firing does not depend on the call.
 * Resolution and engine perk effects use the real
-  call. AI defense (scheme choice, Green Dog) is unchanged by this.
+  call. AI defense (scheme choice) is unchanged by this.
+* Card upgrades (plan step 22G): the played copy's Power Upgrade (both players +3,
+  flat, before energy) is in the offense's own estimate: YDS LIVE and the tooltip for
+  the human's copy, Hard's play score for the AI's (it plays its most upgraded copy of
+  an action, `best_copy`). The defense call's copy upgrades are in resolution only
+  (`active_call_copy`); `rested_defense` leaves them out ([cards-and-hands.md](cards-and-hands.md)).
 * The blind estimate includes the play's own effect but never a defense call's
   (`rested_defense` leaves it out); `card_effects=False` gives the estimate without
   either (the AI's measure of what an effect adds).

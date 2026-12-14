@@ -29,7 +29,7 @@ from src.engine.football_kicking import (
 )
 from tests.perk_helpers import (
     interception_roll,
-    A, B, K, ScriptedRNG, ensure_in_hand, fired, last_play, match, simulator, snap, with_hand,
+    A, B, K, ScriptedRNG, ensure_in_hand, fired, last_play, match, simulator, snap,
 )
 
 P = OffensivePlayAction
@@ -571,22 +571,66 @@ def _ids(cards):
     return [card.card_id for card in cards]
 
 
-def test_mesh_read_pulls_a_play_action_card_after_a_four_yard_toss_run() -> None:
-    sim = simulator((K.MESH_READ,), scheme="deep_pass")
-    with_hand(sim, A, ("toss_run", "screen_pass", "deep_pass"))
-    before = len(_hand(sim.state, A))
-    replacement = sim.state.team_a_offense_deck.draw_pile[0]
-    state = snap(sim, "toss_run", yards=4.0)
-    hand = _hand(state, A)
-    assert len(hand) == before + 1
-    assert _ids(hand).count("pa_pass") == 1 + (replacement.card_id == "pa_pass")
-    assert fired(last_play(state), K.MESH_READ, A)
-    state = snap(sim, "toss_run", yards=4.0)
-    assert not fired(last_play(state), K.MESH_READ)  # once per drive
-    short = simulator((K.MESH_READ,), scheme="deep_pass")
-    assert not fired(last_play(snap(short, "toss_run", yards=3.0)), K.MESH_READ)
-    fumble = simulator((K.MESH_READ,), scheme="deep_pass")
-    assert not fired(last_play(snap(fumble, "toss_run", randoms=(0.0,))), K.MESH_READ)
+def _hot_hand_td(sim, play: str):
+    """Put team A on the 5 and score with ``play``; then kick the extra point."""
+    sim.state = replace(
+        sim.state, possession=A, awaited_action=FootballAwaitedAction.OFFENSIVE_PLAY,
+        offense_field_position=95.0, down=1, yards_to_go=5.0,
+        current_drive_defensive_scheme=S.RB_RUN,
+    )
+    state = snap(sim, play, yards=6.0)
+    assert state.awaited_action is FootballAwaitedAction.CONVERSION
+    return state
+
+
+def test_hot_hand_gives_the_qb_two_power_per_touchdown_he_was_in_on() -> None:
+    from src.ui.football_match_perks import hot_hand_bonus
+
+    sim = simulator((K.HOT_HAND,), scheme="rb_run")
+    assert hot_hand_bonus(sim.state, A) == 0.0 and hot_hand_bonus(sim.state, B) is None
+    assert not _inputs(sim, "deep_pass").activations
+    _hot_hand_td(sim, "deep_pass")  # QB + WR: counts
+    assert hot_hand_bonus(sim.state, A) == 2.0
+    _hot_hand_td(sim, "pa_pass")  # O-line + WR: the QB was not in on it
+    _hot_hand_td(sim, "rb_run")
+    assert hot_hand_bonus(sim.state, A) == 2.0
+    for _ in range(4):  # no cap
+        _hot_hand_td(sim, "read_option")
+    assert hot_hand_bonus(sim.state, A) == 10.0
+    inputs = _inputs(sim, "screen_pass")
+    assert not inputs.activations  # screen: WR + RB, no QB
+    inputs = _inputs(sim, "deep_pass")
+    assert inputs.power_delta("offense", QB) == 10.0
+    assert [(a.kind, a.team, a.value) for a in inputs.activations] == [(K.HOT_HAND, A, 10.0)]
+
+
+def test_hot_hand_estimate_matches_resolution_and_resets_each_game() -> None:
+    sim = simulator((K.HOT_HAND,), scheme="rb_run")
+    _hot_hand_td(sim, "deep_pass")
+    sim.state = replace(
+        sim.state, possession=A, awaited_action=FootballAwaitedAction.OFFENSIVE_PLAY,
+        offense_field_position=30.0, down=1, yards_to_go=10.0,
+        current_drive_defensive_scheme=S.RB_RUN,
+    )
+    blind = calculate_blind_play_estimate(sim.state, P.DEEP_PASS)
+    real = calculate_match_play_estimate(sim.state, P.DEEP_PASS)
+    # The blind estimate's component against the real call matches resolution.
+    assert any(estimate.matchup.offense == pytest.approx(real.matchup.offense)
+               for _, estimate in blind.components)
+    assert (K.HOT_HAND, A, 2.0) in [(a.kind, a.team, a.value) for a in real.player_perks]
+    assert (K.HOT_HAND, A, 2.0) in [(a.kind, a.team, a.value) for a in blind.player_perks]
+    state = snap(sim, "deep_pass", yards=3.0)
+    assert fired(last_play(state), K.HOT_HAND, A)[0].value == 2.0
+    # A new game starts with no touchdowns: nothing carries over.
+    fresh = simulator((K.HOT_HAND,), scheme="rb_run")
+    assert not _inputs(fresh, "deep_pass").activations
+    # The rival's touchdowns never count for this QB.
+    rival = simulator((), (K.HOT_HAND,), offense=B, scheme="rb_run",
+                      offense_field_position=95.0, down=1, yards_to_go=5.0)
+    snap(rival, "deep_pass", yards=6.0)
+    from src.ui.football_match_perks import hot_hand_bonus
+
+    assert hot_hand_bonus(rival.state, B) == 2.0 and hot_hand_bonus(rival.state, A) is None
 
 
 def test_option_ledger_draws_two_on_the_fourth_family_of_a_drive_once_per_game() -> None:
@@ -811,7 +855,7 @@ def test_a_conversion_pending_at_the_end_of_the_half_still_resolves_first() -> N
     assert state.period == 2 and state.possession is B
 
 
-# -- Read Keys (L4) and Green Dog (L6) -------------------------------------------------------
+# -- Read Keys (L4) -------------------------------------------------------
 
 
 def _ai(side, difficulty):
@@ -861,109 +905,6 @@ def test_easy_ignores_read_keys() -> None:
         })
         choices.add(ai.choose_action(state))
     assert len(choices) > 1
-
-
-def _green_dog_offer(human_defense: bool = False):
-    """A rival 3rd-down conversion against a Green Dog defense."""
-    offense = B if human_defense else A
-    owner = A if human_defense else B
-    sim = simulator((K.GREEN_DOG,) if owner is A else (), (K.GREEN_DOG,) if owner is B else (),
-                    offense=offense, scheme="rb_run")
-    sim.state = replace(sim.state, down=3, yards_to_go=4.0)
-    state = snap(sim, "deep_pass", yards=6.0)
-    return sim, state, owner
-
-
-def test_green_dog_is_offered_after_a_money_down_conversion_and_swaps_the_scheme() -> None:
-    sim, state, owner = _green_dog_offer()
-    assert state.awaited_action is FootballAwaitedAction.GREEN_DOG_DECISION
-    card = next(card for card in _hand(state, owner, offensive=False) if card.card_id == "deep_pass")
-    state = sim.resolve_green_dog(card.copy_id)
-    event = state.match_events[-1]
-    assert event.action.value == "green_dog_swap" and fired(event, K.GREEN_DOG, owner)
-    assert state.current_drive_defensive_scheme is S.DEEP_PASS
-    assert state.awaited_action is FootballAwaitedAction.OFFENSIVE_PLAY
-    assert card in getattr(state, f"{owner.value}_defense_deck").discard_pile
-    sim.state = replace(sim.state, down=3, yards_to_go=4.0)
-    state = snap(sim, "rb_run", yards=6.0)
-    assert state.awaited_action is FootballAwaitedAction.OFFENSIVE_PLAY  # once per game
-
-
-def test_green_dog_decline_keeps_the_scheme_and_is_offered_again() -> None:
-    sim, state, owner = _green_dog_offer()
-    state = sim.resolve_green_dog(None)
-    assert state.match_events[-1].action.value == "green_dog_decline"
-    assert state.current_drive_defensive_scheme is S.RB_RUN
-    sim.state = replace(sim.state, down=4, yards_to_go=1.0)
-    assert snap(sim, "deep_pass", yards=3.0).awaited_action is FootballAwaitedAction.GREEN_DOG_DECISION
-    no_conversion = simulator((), (K.GREEN_DOG,), scheme="rb_run")
-    no_conversion.state = replace(no_conversion.state, down=2, yards_to_go=4.0)
-    assert snap(no_conversion, "deep_pass", yards=6.0).awaited_action is FootballAwaitedAction.OFFENSIVE_PLAY
-
-
-def test_ai_green_dog_swaps_only_when_a_hand_scheme_outscores_the_active_one() -> None:
-    sim, state, owner = _green_dog_offer()
-    ai = _ai(owner, "standard")
-    choice = ai.choose_green_dog(state)
-    scores = {
-        card.copy_id: ai._hard_defensive_scheme_score(
-            state, S(card.card_id), state.team_a, state.team_b,
-        )
-        for card in _hand(state, owner, offensive=False)
-    }
-    active = ai._hard_defensive_scheme_score(state, S.RB_RUN, state.team_a, state.team_b)
-    if max(scores.values()) > active:
-        assert scores[choice] == max(scores.values())
-    else:
-        assert choice is None
-
-
-def test_controller_prompts_the_human_and_saves_mid_prompt() -> None:
-    from src.engine.football_controller import FootballGameController
-    from src.engine.football_run_state import FootballHumanDecision
-    from tests.football_run_driver import new_controller, seeds_first, step
-    import random
-
-    for seed in seeds_first((7,), 60):  # seed 7 reaches the prompt first
-        controller = new_controller(seed)
-        rng = random.Random(seed)
-        while controller.state.human_decision is not FootballHumanDecision.GREEN_DOG:
-            if not step(controller, rng):
-                break
-        if controller.state.human_decision is FootballHumanDecision.GREEN_DOG:
-            break
-    else:
-        pytest.skip("No seeded run reached a human Green Dog prompt.")
-    restored = FootballGameController.from_save_data(controller.to_save_data())
-    assert restored.state.human_decision is FootballHumanDecision.GREEN_DOG
-    assert restored.to_save_data() == controller.to_save_data()
-    hand = controller.state.match.team_a_defense_deck.hand
-    for runner in (controller, restored):
-        runner.respond_to_green_dog(hand[0].copy_id)
-    assert restored.to_save_data() == controller.to_save_data()
-    assert controller.state.match.match_events[
-        -1 if controller.state.match.match_events[-1].action.value == "green_dog_swap" else -2
-    ]
-
-
-def test_challenge_restore_keeps_a_green_dog_swap_and_spent_uses() -> None:
-    from src.engine.football import FootballCardCopy
-    from src.engine.football_enums import FootballBonusCardAction
-
-    sim = simulator((K.MOTION_JUMP,), (K.GREEN_DOG,), scheme="rb_run")
-    challenge = FootballCardCopy("bonus:challenge", FootballBonusCardAction.CHALLENGE.value)
-    deck = sim.state.team_a_offense_deck
-    sim.state = replace(sim.state, team_a_offense_deck=replace(
-        deck, owned=deck.owned + (challenge,), hand=deck.hand + (challenge,)))
-    sim.state = replace(sim.state, down=3, yards_to_go=4.0)
-    snap(sim, "pa_pass", yards=6.0)  # Motion Jump fires; the conversion offers Green Dog
-    swap = next(card for card in _hand(sim.state, B, offensive=False) if card.card_id == "deep_pass")
-    sim.resolve_green_dog(swap.copy_id)
-    sim.resolve_bonus_card(challenge.copy_id)
-    state = sim.state
-    assert state.down == 3 and state.current_drive_defensive_scheme is S.DEEP_PASS
-    assert perk_history(state).used(K.MOTION_JUMP, A, "drive")  # not refunded
-    assert perk_history(state).used(K.GREEN_DOG, B, "game")
 
 
 # -- AI: drafting -----------------------------------------------------------------------------
@@ -1042,18 +983,18 @@ def test_card_perks_work_for_either_team(offense, kind, owner_is_offense, play, 
 
 
 # -- plan step 22B: the perks that once named a partner are always on ------------------
-# (19 then; plan step 22C replaced Shot Setup, Keep Read, Hold the Front, and Force & Fold.)
+# (19 then; plan step 22C replaced Shot Setup, Keep Read, Hold the Front, and Force & Fold;
+# 22G replaced Mesh Read.)
 
 # The first seed whose all-Basic game fires the perk (seeds_first style; each game is cheap).
 FORMER_PARTNER_PERK_SEEDS = {
-    K.MESH_READ: 0, K.CHECKDOWN: 0, K.ORBIT_BREAKAWAY: 4,
+    K.CHECKDOWN: 0, K.ORBIT_BREAKAWAY: 4,
     K.OUTLET_REPEAT: 0, K.DOWNHILL: 0, K.FALL_FORWARD: 7, K.CONTESTED_CATCH: 0,
     K.MOVE_THE_STICKS: 0, K.RELEASE_READ: 0, K.PASS_PRO: 4, K.TEMPO_READ: 0,
     K.FOUR_MINUTE_DRILL: 0, K.SCREEN_WALL: 0, K.DEEP_LOCK: 0, K.SAFETY_BLITZ: 6,
 }
 # Their values after step 22B (the measured fire rates did not change; see FUTURE_WORK.md).
 FORMER_PARTNER_PERK_VALUES = {
-    K.MESH_READ: {"cards": 1, "yards": 4},
     K.CHECKDOWN: {"yards": 2}, K.ORBIT_BREAKAWAY: {"chance": 0.25, "yards": 8},
     K.OUTLET_REPEAT: {}, K.DOWNHILL: {"yards": 1, "run_yards": 2}, K.FALL_FORWARD: {"yards": 1},
     K.CONTESTED_CATCH: {}, K.MOVE_THE_STICKS: {"yards": 2}, K.RELEASE_READ: {"yards": 8},
@@ -1061,7 +1002,7 @@ FORMER_PARTNER_PERK_VALUES = {
     K.SCREEN_WALL: {"power": 8}, K.DEEP_LOCK: {"cap": 8}, K.SAFETY_BLITZ: {"incompletion": 0.10, "yards": 2},
 }
 _OLD_PARTNER = {  # the position each perk's owner used to partner with
-    K.MESH_READ: "RB", K.CHECKDOWN: "QB",
+    K.CHECKDOWN: "QB",
     K.ORBIT_BREAKAWAY: "WR", K.OUTLET_REPEAT: "WR", K.DOWNHILL: "O_LINE", K.FALL_FORWARD: "O_LINE",
     K.CONTESTED_CATCH: "QB", K.MOVE_THE_STICKS: "RB", K.RELEASE_READ: "O_LINE", K.PASS_PRO: "QB",
     K.TEMPO_READ: "QB", K.FOUR_MINUTE_DRILL: "RB", K.SCREEN_WALL: "WR",
@@ -1073,7 +1014,7 @@ def test_former_partner_perks_keep_their_values_and_limits() -> None:
     from src.engine.football_player_catalog import player_perk
 
     assert set(FORMER_PARTNER_PERK_VALUES) == set(FORMER_PARTNER_PERK_SEEDS) == set(_OLD_PARTNER)
-    assert len(FORMER_PARTNER_PERK_VALUES) == 15
+    assert len(FORMER_PARTNER_PERK_VALUES) == 14
     for kind, values in FORMER_PARTNER_PERK_VALUES.items():
         assert dict(player_perk(kind).values) == pytest.approx(values), kind
 

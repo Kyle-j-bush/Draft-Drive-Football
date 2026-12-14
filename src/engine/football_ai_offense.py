@@ -17,6 +17,12 @@ from src.engine.football_ai_settings import (
     energy_card_restores,
 )
 from src.engine.football_bonus_cards import bonus_card_required, playable_bonus_copy_ids
+from src.engine.football_card_upgrades import (
+    NO_TIRE_POWER_EQUIVALENT,
+    best_copy,
+    copy_no_tire,
+    copy_upgrade_power,
+)
 from src.engine.football_card_effects import play_reading, scaled_play_clock, snap_situation
 from src.engine.football_coaches import OFFENSIVE_POSITIONS
 from src.engine.football_decks import (
@@ -39,6 +45,7 @@ from src.engine.football_estimates import (
 )
 from src.engine.football_fatigue import FULL_BARS, team_energy
 from src.engine.football_perk_context import team_perks
+from src.engine.football_rules import POWER_YARDAGE_MULTIPLIER
 from src.engine.football_setups import drive_snap_families, setup_effect
 
 
@@ -232,8 +239,20 @@ class AIOffenseMixin:
             + self._perk_play_bonus(state, play)
             + self._setup_play_bonus(state, play)
             + self._fatigue_play_bonus(state, play)
-            + self._card_effect_play_bonus(state, play),
+            + self._card_effect_play_bonus(state, play)
+            + self._upgrade_play_bonus(state, play),
         )
+
+    def _own_copy(self, state: FootballMatchState, play: OffensivePlayAction):
+        """The hand copy the AI would play for ``play``: its most upgraded one."""
+        return best_copy(self._deck_for_state(state, offensive=True).hand, play)
+
+    def _upgrade_play_bonus(self, state: FootballMatchState, play: OffensivePlayAction) -> float:
+        """Easy and Standard's nudge for a copy with card upgrades (plan step 22G):
+        the yards its players' extra power is worth this snap (a No-Tire copy's
+        saved bars counted as power). Only the AI's own cards."""
+        power = copy_upgrade_power(self._own_copy(state, play))
+        return STANDARD_CARD_EFFECT_WEIGHT * 2 * POWER_YARDAGE_MULTIPLIER * power if power else 0.0
 
     def _card_effect_play_bonus(self, state: FootballMatchState, play: OffensivePlayAction) -> float:
         """Easy and Standard's nudge for a plan step 22D play: the yards its effect
@@ -346,6 +365,8 @@ class AIOffenseMixin:
         self, state: FootballMatchState, play: OffensivePlayAction
     ) -> float:
         # The rival's defense call is secret: score against its whole owned deck.
+        # Its own copy's Power Upgrade is in the estimate (plan step 22G).
+        copy = self._own_copy(state, play)
         estimate = calculate_blind_play_estimate(
             state,
             play,
@@ -353,6 +374,10 @@ class AIOffenseMixin:
             is_conversion=(
                 state.awaited_action is FootballAwaitedAction.CONVERSION
             ),
+            offense_copy=copy,
+        )
+        no_tire_yards = (
+            2 * POWER_YARDAGE_MULTIPLIER * NO_TIRE_POWER_EQUIVALENT if copy_no_tire(copy) else 0.0
         )
         clock_value = 0.0
         if (
@@ -373,5 +398,6 @@ class AIOffenseMixin:
             + 1.2 * estimate.expected_yards
             + 8.0 * probability
             - 12.0 * estimate.turnover_probability
+            + 1.2 * no_tire_yards
             + clock_value
         )

@@ -23,6 +23,7 @@ from src.engine.football_enums import (
     FootballAutomaticAction,
     FootballAwaitedAction,
     FootballBonusCardAction,
+    FootballCardUpgrade,
     FootballCoachUpgradeEffect,
     FootballCoinTossAction,
     FootballConversionAction,
@@ -43,16 +44,43 @@ from src.engine.football_roster import FootballRoster
 
 @dataclass(frozen=True)
 class FootballCardCopy:
-    """One owned copy of a play or scheme, identified independently of its type."""
+    """One owned copy of a play or scheme, identified independently of its type.
+
+    ``upgrades`` are the shop's card upgrades bought for this exact copy (plan
+    step 22G), in ``FootballCardUpgrade`` order; another copy of the same card
+    keeps its own. Removing the copy removes them.
+    """
 
     copy_id: str
     card_id: str
+    upgrades: tuple[FootballCardUpgrade, ...] = ()
 
     def __post_init__(self) -> None:
         _validate_name(self.copy_id, "Card copy identifier")
         _validate_name(self.card_id, "Card identifier")
+        if (
+            not isinstance(self.upgrades, tuple)
+            or any(not isinstance(item, FootballCardUpgrade) for item in self.upgrades)
+            or list(self.upgrades) != [item for item in FootballCardUpgrade if item in self.upgrades]
+        ):
+            raise ValueError("Card upgrades must be distinct FootballCardUpgrade values in order.")
 
-    def to_save_data(self) -> list[str]:
+    def has_upgrade(self, upgrade: FootballCardUpgrade) -> bool:
+        return upgrade in self.upgrades
+
+    def with_upgrade(self, upgrade: FootballCardUpgrade) -> "FootballCardCopy":
+        """This copy with ``upgrade`` added (same copy id)."""
+        if upgrade in self.upgrades:
+            raise ValueError("This card copy already has that upgrade.")
+        return FootballCardCopy(
+            self.copy_id, self.card_id,
+            tuple(item for item in FootballCardUpgrade if item in self.upgrades or item is upgrade),
+        )
+
+    def to_save_data(self) -> list[Any]:
+        """[copy_id, card_id], plus a list of upgrade values when it has any."""
+        if self.upgrades:
+            return [self.copy_id, self.card_id, [item.value for item in self.upgrades]]
         return [self.copy_id, self.card_id]
 
     @classmethod
@@ -65,11 +93,20 @@ class FootballCardCopy:
 
         if (
             not isinstance(data, list)
-            or len(data) != 2
-            or not all(isinstance(value, str) for value in data)
+            or len(data) not in (2, 3)
+            or not all(isinstance(value, str) for value in data[:2])
+            or (len(data) == 3 and (
+                not isinstance(data[2], list) or not data[2]
+                or not all(isinstance(value, str) for value in data[2])
+            ))
         ):
-            raise UnsupportedSave("A card copy must be [copy_id, card_id].")
-        copy_id, card_id = data
+            raise UnsupportedSave("A card copy must be [copy_id, card_id] or [copy_id, card_id, upgrades].")
+        copy_id, card_id = data[:2]
+        upgrades = tuple(
+            enum_value(FootballCardUpgrade, value, "card upgrade") for value in (data[2] if len(data) == 3 else ())
+        )
+        if upgrades and card_id in BONUS_CARD_CATALOG:
+            raise UnsupportedSave("A bonus card copy cannot have a card upgrade.")
         if not any(
             card_id in catalog
             for catalog in (
@@ -79,10 +116,10 @@ class FootballCardCopy:
             )
         ):
             raise UnsupportedSave(f"Unknown card: {card_id!r}.")
-        return build("card copy", lambda: cls(copy_id, card_id))
+        return build("card copy", lambda: cls(copy_id, card_id, upgrades))
 
 
-def card_copies_to_save_data(cards: tuple[FootballCardCopy, ...]) -> list[list[str]]:
+def card_copies_to_save_data(cards: tuple[FootballCardCopy, ...]) -> list[list[Any]]:
     return [card.to_save_data() for card in cards]
 
 
@@ -659,9 +696,6 @@ class FootballMatchState:
         elif self.awaited_action is FootballAwaitedAction.FOURTH_DOWN_DECISION:
             if self.current_drive_defensive_scheme is None:
                 raise ValueError("An active drive must have a defensive scheme.")
-        elif self.awaited_action is FootballAwaitedAction.GREEN_DOG_DECISION:
-            if self.current_drive_defensive_scheme is None or self.down != 1:
-                raise ValueError("A Green Dog offer follows a conversion inside a drive.")
         elif self.awaited_action is FootballAwaitedAction.CONVERSION:
             if (
                 self.conversion_team is None

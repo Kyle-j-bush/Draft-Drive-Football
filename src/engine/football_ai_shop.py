@@ -19,12 +19,14 @@ from math import comb
 from types import MappingProxyType
 
 from src.engine.football import FootballCardCopy
+from src.engine.football_card_upgrades import copy_upgrade_power, upgradable
 from src.engine.football_enums import (
     FOOTBALL_PLAY_MATCHUPS,
     FOOTBALL_SCHEME_MATCHUPS,
     FootballBonusCardAction,
     FootballCardEffect,
     FootballCardFamily,
+    FootballCardUpgrade,
     FootballCoachUpgradeEffect,
     FootballCoachUpgradeKind,
     FootballPlayerPerkKind,
@@ -77,6 +79,7 @@ from src.engine.football_decks import (
 )
 from src.engine.football_player_catalog import (
     OFFENSIVE_POSITIONS,
+    grows_each_game,
     player_contribution_modifier,
     player_type_for_id,
 )
@@ -146,6 +149,11 @@ PERK_POWER = MappingProxyType({
     FootballPlayerPerkKind.FRESH_LEGS: 4.0,
     FootballPlayerPerkKind.INSPIRE: 4.0,
     FootballPlayerPerkKind.SIDELINE_HELP: 5.0,
+    # Plan step 22G: Hot Hand's +2 a QB touchdown, about one and a half a game,
+    # averaged over the game. Grows Each Week has no per-snap bonus: its growth
+    # is valued over the Transfer's horizon (``_TeamValues._transfer_value``).
+    FootballPlayerPerkKind.HOT_HAND: 1.5,
+    FootballPlayerPerkKind.GROWS_EACH_WEEK: 0.0,
 })
 FUTURE_AP_VALUE_PER_SHOP = 10.0
 # Plan step 22F's coach upgrades, in yards a game (first guesses; step 23 tunes).
@@ -477,6 +485,13 @@ def _scheme_effect_yards(gain) -> dict:
     }
 
 
+def _upgrade_yards(card: FootballCardCopy) -> float:
+    """A copy's card upgrades in yards per snap it is played or in force: both of
+    its players' extra power (a No-Tire copy's saved bars counted as power)."""
+    power = copy_upgrade_power(card)
+    return 2 * POWER_YARDAGE_MULTIPLIER * power if power else 0.0
+
+
 def _tires_yards(gain) -> float:
     """A Tires call's expected yards saved per rival snap: what the rival's typical
     contributor loses to the bars it drains, on average over the snaps they play in
@@ -533,11 +548,12 @@ class _TeamValues:
     # -- decks ------------------------------------------------------------------
     def offense_values(self, deck: tuple[FootballCardCopy, ...] | None = None) -> list[float]:
         deck = self.shop.offensive_deck if deck is None else deck
-        return [self.play_value[c.card_id] for c in deck if c.card_id in OFFENSIVE_PLAY_CATALOG]
+        return [self.play_value[c.card_id] + _upgrade_yards(c) for c in deck
+                if c.card_id in OFFENSIVE_PLAY_CATALOG]
 
     def defense_values(self, deck: tuple[FootballCardCopy, ...] | None = None) -> list[float]:
         deck = self.shop.defensive_deck if deck is None else deck
-        return [self.scheme_value[c.card_id] for c in deck]
+        return [self.scheme_value[c.card_id] + _upgrade_yards(c) for c in deck]
 
     def deck_value(self, offense: list[float] | None = None,
                    defense: list[float] | None = None) -> float:
@@ -660,6 +676,9 @@ class _TeamValues:
         if card.is_removal:
             best = self.best_removal()
             return None if best is None else best[1] * horizon
+        if card.card_upgrade is not None:
+            best = self.best_card_upgrade(card.card_upgrade)
+            return None if best is None else best[1] * horizon
         return None
 
     def _transfer_value(self, card: FootballShopCard, horizon: int) -> float | None:
@@ -678,6 +697,13 @@ class _TeamValues:
             equivalent += VERY_RARE_PERK_POWER
         else:
             equivalent += perk_power(transfer.type_id) - perk_power(current.player_type_id)
+        # A Late Bloomer grows +1 after each game: over the horizon a new one
+        # averages half its growth to come; a current one would lose the same.
+        growth = (horizon - 1) / 2
+        perk = player_type_for_id(transfer.type_id).perk
+        if perk is not None and perk.kind is FootballPlayerPerkKind.GROWS_EACH_WEEK:
+            equivalent += perk.value("power") * growth
+        equivalent -= grows_each_game(current) * growth
         lost = sum(
             self.upgrade_per_game(upgrade)
             for upgrade in self.shop.state.pending_player_upgrades
@@ -750,6 +776,25 @@ class _TeamValues:
             bonus_plays_per_game(owned + 1, deck_size) - bonus_plays_per_game(owned, deck_size)
         )
         return value * extra_plays * BONUS_CARD_VALUE_WEIGHT
+
+    def best_card_upgrade(self, upgrade: FootballCardUpgrade) -> tuple[str, float] | None:
+        """(copy id, value gain per game) of the owned play or call copy that gains
+        most from ``upgrade`` (plan step 22G): a copy that is often the best in
+        hand gains most. None when no copy can take it."""
+        best: tuple[str, float] | None = None
+        base = self.deck_value()
+        for offense, deck in ((True, self.shop.offensive_deck), (False, self.shop.defensive_deck)):
+            for index, card in enumerate(deck):
+                if not upgradable(card, upgrade):
+                    continue
+                changed = deck[:index] + (card.with_upgrade(upgrade),) + deck[index + 1:]
+                value = (
+                    self.deck_value(offense=self.offense_values(changed)) if offense
+                    else self.deck_value(defense=self.defense_values(changed))
+                ) - base
+                if best is None or value > best[1]:
+                    best = (card.copy_id, value)
+        return best
 
     def best_removal(self) -> tuple[str, float] | None:
         """(copy id, value gain per game) of the best named card to remove.
@@ -1007,6 +1052,12 @@ class FootballAIShopPolicy:
                 shop.buy_card(section, index)
                 shop.remove_owned_card(target[0])
                 self.removals += 1
+            elif card.card_upgrade is not None:
+                target = values.best_card_upgrade(card.card_upgrade)
+                if target is None:
+                    break
+                shop.buy_card(section, index)
+                shop.upgrade_owned_card(target[0])
             else:
                 shop.buy_card(section, index)
             self.purchases.append((shop.game_number, card.card_id))

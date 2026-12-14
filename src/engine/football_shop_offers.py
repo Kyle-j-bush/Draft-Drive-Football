@@ -9,6 +9,7 @@ from src.engine.football_shop_models import (
     PLAY_SCHEME_GROUP_WEIGHTS,
     RARITY_WEIGHTS,
     REMOVE_ONE_CARD_CHANCE,
+    CARD_UPGRADE_CHANCES,
     FootballShopCard,
     FootballShopRarity,
     FootballShopSection,
@@ -44,7 +45,7 @@ class ShopOffersMixin:
                                 if section is FootballShopSection.PLAYER_UPGRADES
                                 else (
                                     (section, card.card_id) in self._purchased
-                                    if card.is_removal
+                                    if card.is_card_pick
                                     or section is FootballShopSection.COACH_UPGRADES
                                     else slot_number - 1 in self._play_slots_purchased
                                 )
@@ -83,6 +84,8 @@ class ShopOffersMixin:
     def _card_disabled_reason(self, card: FootballShopCard) -> str | None:
         if card.is_removal and not self._removable_cards():
             return "Both decks are at the 4-card minimum."
+        if card.card_upgrade is not None and not self._upgradable_cards(card.card_upgrade):
+            return "Every play and defense call already has this upgrade."
         return None
 
     def unlock_availability(
@@ -196,13 +199,29 @@ class ShopOffersMixin:
             return None
 
         removal = next((card for card in eligible if card.is_removal), None)
-        if removal is not None and self._rng.random() < REMOVE_ONE_CARD_CHANCE:
-            return removal
         unlocked = unlocked_rarities(self._game_number)
+        # Card upgrades (plan step 22G): only once their rarity is unlocked, and
+        # never a second slot of one in the same offer.
+        upgrades = [
+            card for card in eligible
+            if card.card_upgrade is not None and card.rarity in unlocked
+            and card.card_id not in current_ids
+        ]
+        # One pre-roll covers Remove One Card and the upgrades together, so each
+        # takes exactly its share of 100 (its weight comes out of its group below).
+        services = ([(removal, REMOVE_ONE_CARD_CHANCE)] if removal is not None else []) + [
+            (upgrade, CARD_UPGRADE_CHANCES[upgrade.card_upgrade]) for upgrade in upgrades
+        ]
+        if services:
+            roll = self._rng.random()
+            for service, chance in services:
+                if roll < chance:
+                    return service
+                roll -= chance
         by_rarity = {
             rarity: [
                 card for card in eligible
-                if card.rarity is rarity and not card.is_removal
+                if card.rarity is rarity and not card.is_card_pick
             ]
             for rarity in unlocked
         }
@@ -226,6 +245,8 @@ class ShopOffersMixin:
         weights = dict(PLAY_SCHEME_GROUP_WEIGHTS)
         if removal is not None:
             weights[(FootballShopRarity.RARE, False)] -= round(REMOVE_ONE_CARD_CHANCE * 100)
+        for upgrade in upgrades:
+            weights[(upgrade.rarity, False)] -= round(CARD_UPGRADE_CHANCES[upgrade.card_upgrade] * 100)
         groups = [group for group in weights if group[0] in unlocked]
         total_weight = sum(weights[group] for group in groups)
         roll = self._rng.random() * total_weight
@@ -256,6 +277,12 @@ class ShopOffersMixin:
             not self._removable_cards()
             # Remove One Card is once per visit: a Next Day reroll (or a new
             # slot unlock) must not offer it again after it was used.
+            or (card.section, card.card_id) in self._purchased
+        ):
+            return False
+        if card.card_upgrade is not None and (
+            not self._upgradable_cards(card.card_upgrade)
+            # Each card upgrade is once per visit, like Remove One Card.
             or (card.section, card.card_id) in self._purchased
         ):
             return False

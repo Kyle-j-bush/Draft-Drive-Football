@@ -17,10 +17,10 @@ from src.engine.football_decks import (
 from src.engine.football_enums import (
     DefensiveSchemeAction,
     FootballBonusCardAction,
-    FootballCardFamily,
     FootballTeamSide,
     OffensivePlayAction,
 )
+from src.engine.football_card_upgrades import best_copy
 from src.engine.football_rules import _opponent
 
 
@@ -115,15 +115,8 @@ class HandsMixin:
         action: OffensivePlayAction | None = None
         if isinstance(selection, OffensivePlayAction):
             action = selection
-            selected = next(
-                (
-                    card
-                    for card in deck.hand
-                    if card.card_id in OFFENSIVE_PLAY_CATALOG
-                    and OFFENSIVE_PLAY_CATALOG[card.card_id].action is action
-                ),
-                None,
-            )
+            # Picked by play: the most upgraded copy of it (plan step 22G).
+            selected = best_copy(deck.hand, action)
             if selected is None and any(
                 card.card_id in OFFENSIVE_PLAY_CATALOG for card in deck.hand
             ):
@@ -164,14 +157,7 @@ class HandsMixin:
         action: DefensiveSchemeAction | None = None
         if isinstance(selection, DefensiveSchemeAction):
             action = selection
-            selected = next(
-                (
-                    card
-                    for card in deck.hand
-                    if DEFENSIVE_SCHEME_CATALOG[card.card_id].action is action
-                ),
-                None,
-            )
+            selected = best_copy(deck.hand, action)  # the most upgraded copy
             if selected is None and deck.hand:
                 raise ValueError("Defensive scheme is not available in the current hand.")
         elif isinstance(selection, str):
@@ -302,26 +288,6 @@ class HandsMixin:
                 break
             drawn += 1
         return drawn
-
-    def _pull_family_card(self, side: FootballTeamSide, family: FootballCardFamily) -> bool:
-        """Mesh Read: the first ``family`` card in the draw pile, else the discard, joins the hand."""
-        deck = self._deck_for(side, offensive=True)
-
-        def matches(card: FootballCardCopy) -> bool:
-            definition = OFFENSIVE_PLAY_CATALOG.get(card.card_id)
-            return definition is not None and definition.family is family
-
-        for zone in ("draw_pile", "discard_pile"):
-            cards = getattr(deck, zone)
-            card = next((card for card in cards if matches(card)), None)
-            if card is not None:
-                self._set_deck(side, offensive=True, deck=replace(
-                    deck,
-                    hand=deck.hand + (card,),
-                    **{zone: tuple(other for other in cards if other != card)},
-                ))
-                return True
-        return False
 
     def _churn_random_card(
         self, side: FootballTeamSide, *, offensive: bool, replace_card: bool = True

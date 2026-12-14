@@ -197,8 +197,8 @@ def _new_shop_totals(shop: FootballShopState | None) -> dict[str, Any]:
         "ap_start": shop.remaining_ap if shop is not None else None,
         "ap_left": shop.remaining_ap if shop is not None else None,
         "ap_spent": 0, "purchases": [], "next_days": 0, "next_day_ap": 0,
-        "unlocks": [], "removals": [], "transfers": [], "coach_upgrades": [],
-        "finished": False,
+        "unlocks": [], "removals": [], "card_upgrades": [], "transfers": [],
+        "coach_upgrades": [], "finished": False,
     }
 
 
@@ -227,7 +227,7 @@ def decision_kind(old: FootballGameControllerState, new: FootballGameControllerS
         if isinstance(action, FootballBonusCardAction):
             return "bonus_card"
         if isinstance(action, FootballPerkDecision):
-            return "green_dog"
+            return "green_dog"  # only in matches saved before plan step 22G
         if isinstance(action, FootballCoinTossAction):
             return "toss_choice" if events[0].toss_result is None else "coin_toss"
     if old.phase is FootballRunPhase.PRE_MATCH_SHOP and old.shop is not None:
@@ -245,8 +245,10 @@ def _shop_decision_kind(old: FootballShopState, new: FootballShopState | None) -
     if new.day != old.day:
         return "next_day"
     if old.pending_removal is None and new.pending_removal is not None:
-        return "start_removal"
+        return "start_card_upgrade" if new.pending_removal.card_upgrade else "start_removal"
     if old.pending_removal is not None and new.pending_removal is None:
+        if old.pending_removal.card_upgrade is not None:  # plan step 22G
+            return "upgrade_card" if new.remaining_ap < old.remaining_ap else "cancel_card_upgrade"
         return "remove_card" if new.remaining_ap < old.remaining_ap else "cancel_removal"
     unlocked = sum(slot.unlocked for section in old.sections for slot in section.slots)
     if sum(slot.unlocked for section in new.sections for slot in section.slots) > unlocked:
@@ -432,7 +434,16 @@ class PlaytestRecorder:
             totals["next_days"] += 1
             totals["next_day_ap"] += spent
             return
-        if old.pending_removal is not None and new.pending_removal is None:
+        upgrade = old.pending_removal.card_upgrade if old.pending_removal is not None else None
+        if upgrade is not None and new.pending_removal is None and spent:
+            # A card upgrade: the copy that gained it (plan step 22G).
+            before = {c.copy_id: c for c in old.offensive_deck + old.defensive_deck}
+            upgraded = [c.card_id for c in new.offensive_deck + new.defensive_deck
+                        if c.copy_id in before and len(c.upgrades) > len(before[c.copy_id].upgrades)]
+            if upgraded:
+                totals["card_upgrades"].append(
+                    {"upgrade": upgrade.value, "card_id": upgraded[0], "cost": spent})
+        elif old.pending_removal is not None and new.pending_removal is None:
             old_copies = {c.copy_id: c.card_id for c in old.offensive_deck + old.defensive_deck}
             new_copies = {c.copy_id for c in new.offensive_deck + new.defensive_deck}
             removed = [card_id for copy_id, card_id in old_copies.items()
@@ -453,7 +464,7 @@ class PlaytestRecorder:
                                               "cost": before.unlock_cost})
                 card = slot.card
                 if (
-                    card is None or card.is_removal or before.purchased or not slot.purchased
+                    card is None or card.is_card_pick or before.purchased or not slot.purchased
                     or before.card is None or before.card.card_id != card.card_id
                     or (card.section.value, card.card_id) in bought
                 ):

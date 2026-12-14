@@ -14,8 +14,7 @@ from src.engine.football import (
     FootballPerkActivation,
     FootballPlayResult,
 )
-from src.engine.football_ai_teams import AI_TEAM_CATALOG
-from src.engine.football_decks import DEFENSIVE_SCHEME_CATALOG, OFFENSIVE_PLAY_CATALOG
+from src.engine.football_decks import OFFENSIVE_PLAY_CATALOG
 from src.engine.football_enums import (
     FootballMatchStatus,
     FootballTeamSide,
@@ -30,17 +29,12 @@ from src.ui.football_match_events import (
 from src.ui.football_match_kick import kick_button_rect
 from src.ui.football_match_layout import STRIP_RECT
 from src.ui.football_match_outcome import (
-    GREEN_DOG_KEEP,
-    GREEN_DOG_PROMPT,
-    StripAction,
-    draw_strip_button,
     DEFENSE_PROMPT,
     DEFENSE_SUBLINE,
     draw_outcome_strip,
 )
 from src.ui.football_player_perks import PLAYER_TYPES_BY_PERK, activation_callout
 from src.ui.football_ui_kit import text_audit
-from src.ui.widgets import Button
 
 A, B = FootballTeamSide.TEAM_A, FootballTeamSide.TEAM_B
 HUMAN = "Northern Saskatchewan Polytechnic Huskies"  # 41 characters
@@ -128,14 +122,6 @@ def _modes():
                       "sub_lines": (DEFENSE_SUBLINE, SCOUTING)}
 
 
-def _draw_buttons(surface, rects, actions) -> None:
-    """The strip's buttons as the match screen draws them (labels audited)."""
-    for index, (box, action) in enumerate(zip(rects, actions)):
-        button = Button(action.label, action.callback, box, variant=action.variant)
-        draw_strip_button(surface, button, shortcut=index + 1, focused=False, hovered=False,
-                          pressed=False)
-
-
 def _check(outcomes) -> None:
     pygame.font.init()
     surface = pygame.Surface((1280, 720))
@@ -171,67 +157,6 @@ def _check(outcomes) -> None:
                     for other in boxes[index + 1:]:
                         assert not box.colliderect(other), (where, box, other)
     assert checked == {"replay", "offense", "defense"}
-
-
-# Green Dog comes after a rival 3rd/4th-down conversion, so the strip shows a rival
-# snap: a catalog rival's name, a first down, its clock note and WHY reason. Its
-# buttons keep the active call and offer two swaps (the longest real names).
-CATALOG_RIVAL = max((team.name for team in AI_TEAM_CATALOG), key=len)
-SCHEME_NAMES = sorted((definition.name.upper() for definition in DEFENSIVE_SCHEME_CATALOG.values()),
-                      key=len, reverse=True)
-GREEN_DOG_ACTIONS = [
-    StripAction(f"{GREEN_DOG_KEEP} {SCHEME_NAMES[0]}", lambda: None, "strip-primary"),
-    StripAction(f"SWAP · {SCHEME_NAMES[0]}", lambda: None),
-    StripAction(f"SWAP · {SCHEME_NAMES[1]}", lambda: None),
-]
-
-
-def _check_green_dog(outcomes) -> None:
-    pygame.font.init()
-    surface = pygame.Surface((1280, 720))
-    callout = _longest_callout()
-    count = 0
-    for result, kind, side, tail in outcomes:
-        if side is not B or kind not in ("gain", "breakaway") or tail.startswith(CLOCK_RAN_OUT_NOTE + " · "):
-            continue
-        result = replace(result, headline=f"{result.headline} · FIRST DOWN")
-        for with_callout in (False, True):
-            shown = replace(result, callouts=(callout,)) if with_callout else result
-            with text_audit() as records:
-                rects = draw_outcome_strip(surface, STRIP_RECT, shown, prompt=GREEN_DOG_PROMPT,
-                                           actions=GREEN_DOG_ACTIONS, playback_label=None,
-                                           elapsed_ms=0)
-                _draw_buttons(surface, rects, GREEN_DOG_ACTIONS)
-            count += 1
-            texts = [text for text, _rect, _container in records]
-            where = (with_callout, shown.headline, shown.detail, texts)
-            for text, drawn, _container in records:
-                assert "..." not in text and "\u2026" not in text, where
-                assert STRIP_RECT.contains(drawn), (where, text, drawn)
-            for box in rects:
-                assert STRIP_RECT.contains(box), (where, box)
-            for expected in (shown.headline, GREEN_DOG_PROMPT, *(a.label for a in GREEN_DOG_ACTIONS)):
-                assert expected in texts, (where, expected)
-            assert shown.detail in " ".join(texts), where
-            if with_callout:
-                assert callout in texts, where
-            # Text off the buttons never touches a button or other text.
-            labels = {action.label for action in GREEN_DOG_ACTIONS} | {"1", "2", "3"}
-            boxes = [drawn for text, drawn, _c in records if text not in labels] + list(rects)
-            for index, box in enumerate(boxes):
-                for other in boxes[index + 1:]:
-                    assert not box.colliderect(other), (where, box, other)
-    assert count
-
-
-def test_the_green_dog_strip_keeps_its_text_and_buttons_whole_quick() -> None:
-    longest = max(OffensivePlayAction, key=lambda play: len(OFFENSIVE_PLAY_CATALOG[play.value].name))
-    _check_green_dog(_outcomes(plays=(longest,), kinds=("gain", "breakaway"), rival=CATALOG_RIVAL))
-
-
-@pytest.mark.slow
-def test_the_green_dog_strip_keeps_its_text_and_buttons_whole() -> None:
-    _check_green_dog(_outcomes(kinds=("gain", "breakaway"), rival=CATALOG_RIVAL))
 
 
 def test_the_strip_keeps_the_detail_and_callout_whole_quick() -> None:

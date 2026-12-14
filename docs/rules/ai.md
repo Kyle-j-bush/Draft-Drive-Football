@@ -77,8 +77,16 @@ rivals buy no Uncommon, Rare, or Very Rare cards.
   tired moment (the average drive's midpoint plus `ENERGY_CARD_EXTRA_LOST` bars per own
   bar, the AI's play rule).
 * A Rare Transfer adds the gap between its perk's worth and the current player's
-  (`perk_power`: the plan step 22C power perks by `PERK_POWER`, other specialist perks
-  2.0, Basic 0).
+  (`perk_power`: the plan step 22C power perks and Hot Hand (1.5) by `PERK_POWER`, other
+  specialist perks 2.0, Basic 0). Grows Each Week is 0 a snap; instead a Late Bloomer
+  Transfer adds half the growth still to come over the horizon ((horizon − 1) / 2), and
+  replacing one loses the same.
+* Card upgrades (plan step 22G): a copy's value adds its players' extra power in yards a
+  snap (2 × `POWER_YARDAGE_MULTIPLIER` × power; No-Tire counted as
+  `NO_TIRE_POWER_EQUIVALENT`, 1.5 power, a first guess). An upgrade offer is worth the
+  best deck-value gain over the owned copies that can take it
+  (`_TeamValues.best_card_upgrade`), so a copy that is often the best in hand gains
+  most; the rival buys it and upgrades that copy at once. Every difficulty may buy them.
 * A cycle play is valued at its family's value plus what its effect adds over a
   representative season of snaps (`AI_LATE_DOWN_SHARE`, `AI_TWO_MINUTE_SHARE`,
   `AI_RED_ZONE_SHARE`, `AI_BEHIND_SHARE` at `AI_BEHIND_MARGIN`, off-situation snaps
@@ -112,3 +120,12 @@ rivals buy no Uncommon, Rare, or Very Rare cards.
   `HARD_CALL_EFFECT_YARDS_WEIGHT` (1.2) × their expected yards a snap
   (`DRIVE_LONG_CALL_EFFECTS` in `football_ai_defense.py`).
 * A Grows play needs nothing extra: its real count is in the blind estimate.
+* Card upgrades: the AI plays its most upgraded copy of the action it picks
+  (`best_copy`). Hard's play score includes its copy's Power Upgrade in the blind
+  estimate (and No-Tire as power); Easy and Standard add `STANDARD_CARD_EFFECT_WEIGHT` ×
+  the copy's upgrade yards. Defense values its own call copy's upgrades the same way
+  (Standard: `STANDARD_CALL_EFFECT_WEIGHT` × power; Hard: `HARD_CALL_EFFECT_YARDS_WEIGHT`
+  × yards), including Hard's mid-drive change against the copy in force. It never sees
+  the human's call or its upgrades.
+* Hot Hand and Late Bloomer are drafted by the default rule (their families are every
+  family the owner plays in).

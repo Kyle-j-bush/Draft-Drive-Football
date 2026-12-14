@@ -471,11 +471,6 @@ def _play_out(state: FootballMatchState, ais, proxy: str = "standard") -> Footba
             actor = 1 if current.possession is FootballTeamSide.TEAM_A else 0
         else:
             actor = 0 if current.possession is FootballTeamSide.TEAM_A else 1
-        if current.awaited_action is FootballAwaitedAction.GREEN_DOG_DECISION:
-            defender = 1 if current.possession is FootballTeamSide.TEAM_A else 0
-            simulator.resolve_green_dog(ais[defender].choose_green_dog(current))
-            actions += 1
-            continue
         bonus = ais[actor].choose_bonus_card(current)
         if bonus is not None:
             simulator.resolve_bonus_card(bonus)
@@ -834,13 +829,13 @@ INTENDED_TIERS = {
         _K.WAKES_UP_LATE, _K.MOMENTUM, _K.FRESH_LEGS, _K.INSPIRE, _K.SIDELINE_HELP,
     )},
     **{kind: "moderate" for kind in (
-        _K.MESH_READ, _K.CLOSER, _K.RELEASE_READ, _K.FOUR_MINUTE_DRILL, _K.CONTAIN,
+        _K.HOT_HAND, _K.CLOSER, _K.RELEASE_READ, _K.FOUR_MINUTE_DRILL, _K.CONTAIN,
         _K.STUNT_SACK, _K.SHORT_FIELD, _K.SUDDEN_CHANGE,
     )},
     **{kind: "rare" for kind in (
         _K.OPTION_LEDGER, _K.ORBIT_BREAKAWAY, _K.FALL_FORWARD,
         _K.CONTESTED_CATCH, _K.MOVE_THE_STICKS, _K.PYLON_REACH, _K.PASS_PRO, _K.BREATHING_ROOM,
-        _K.KICK_RUSH, _K.HOLD_THE_LINE, _K.GREEN_DOG, _K.BRACKET,
+        _K.KICK_RUSH, _K.HOLD_THE_LINE, _K.BRACKET,
         _K.LAST_LINE, _K.TIP_DRILL, _K.RANGE_DENIAL,
         # Very Rare Transfer perks: big moments, about 0.3-1.0 a game.
         _K.SHORT_MEMORY, _K.SECOND_GEAR, _K.SPECTACULAR_GRAB, _K.PUSH_THE_PILE,

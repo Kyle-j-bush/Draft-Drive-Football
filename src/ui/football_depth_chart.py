@@ -9,7 +9,7 @@ import pygame
 from src.engine.football_enums import FootballPosition, FootballTeamSide
 from src.engine.football_coaches import coaches_for_assignment
 from src.engine.football_run_state import FootballGameControllerState
-from src.engine.football_player_catalog import player_type_for_id
+from src.engine.football_player_catalog import grows_each_game, player_growth, player_type_for_id
 from src.engine.football_shop_models import (
     player_upgrade_stat_value,
     FootballUpgradeDuration,
@@ -233,10 +233,32 @@ MAX_PORTRAIT = 84
 STAT_ROW_GAP = 8  # between a stat row's label, bar, and value
 
 
-def _perk_status(state: FootballGameControllerState, perk, in_match: bool) -> str | None:
+def _perk_status(state: FootballGameControllerState, perk, in_match: bool,
+                 position: FootballPosition | None = None) -> str | None:
+    if perk is not None and position is not None:
+        # Late Bloomer: how much it has grown this run, in and out of a match.
+        grown = growth_status(state.shop.roster.players[position])
+        if grown is not None:
+            return grown
     if perk is None or not in_match or state.match is None:
         return None
     return perk_status_for(state.match, FootballTeamSide.TEAM_A, perk.kind)
+
+
+def growth_status(player) -> str | None:
+    """'GREW +3' for a growing player (Late Bloomer, plan step 22G), else None."""
+    if not grows_each_game(player):
+        return None
+    return f"GREW +{player_growth(player):g}"
+
+
+def growth_line(player) -> str | None:
+    """The Depth Chart / popup sentence on a growing player's growth so far."""
+    if not grows_each_game(player):
+        return None
+    games = player.games_played
+    return (f"Grown +{player_growth(player):g} power over {games} "
+            f"game{'s' if games != 1 else ''} this run (in the power shown).")
 
 
 def _card_perk(state: FootballGameControllerState, position: FootballPosition):
@@ -250,7 +272,7 @@ def _heading_extra(state: FootballGameControllerState, position: FootballPositio
     perk = _card_perk(state, position)
     if perk is None:
         return 0
-    return perk_heading_extra(perk, _perk_status(state, perk, in_match), width)
+    return perk_heading_extra(perk, _perk_status(state, perk, in_match, position), width)
 
 
 def perk_block_height(state: FootballGameControllerState, position: FootballPosition, in_match: bool,
@@ -358,7 +380,7 @@ def _roster_card(surface: pygame.Surface, card: pygame.Rect, position: FootballP
     inner = card.inflate(-2 * CARD_INSET, 0)
     player_type = player_type_for_id(player.player_type_id) if player.player_type_id else None
     perk = player_type.perk if player_type is not None else None
-    status = _perk_status(state, perk, in_match)
+    status = _perk_status(state, perk, in_match, position)
     if perk_room is None:
         perk_room = perk_block_height(state, position, in_match, inner.width)
     tile = pygame.Rect(inner.left, card.top + CARD_STRIP + 4, inner.width, portrait_height(card.height, perk_room))
@@ -703,6 +725,9 @@ def player_back_rows(state: FootballGameControllerState, position: FootballPosit
         rows.append(("name", f"{perk.name} · {limit}" if limit else perk.name))
         rows.append(("text", perk_card_line(perk)))
         rows.append(("small", perk_rules(perk)))
+        grown = growth_line(player)
+        if grown is not None:
+            rows.append(("small", grown))
     return rows
 
 

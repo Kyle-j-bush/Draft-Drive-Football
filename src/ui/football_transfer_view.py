@@ -72,14 +72,14 @@ TIER_LABELS = {
 
 
 def player_type_name(player: FootballPlayer) -> str:
-    """The player's type name ("Mesh Reader", "Basic QB"); the stored name if untyped."""
+    """The player's type name ("Hot Hand QB", "Basic QB"); the stored name if untyped."""
     if player.player_type_id is None:
         return player.name
     return player_type_for_id(player.player_type_id).name
 
 
 def confirm_question(position: FootballPosition, current: FootballPlayer) -> str:
-    """'Are you sure you want to replace your QB - Mesh Reader?'"""
+    """'Are you sure you want to replace your QB - Hot Hand QB?'"""
     return f"Are you sure you want to replace your {POSITION_NAMES[position]} - {player_type_name(current)}?"
 
 
@@ -90,7 +90,7 @@ def upgrades_phrase(count: int) -> str:
 
 
 def confirm_detail(incoming: FootballPlayer, loss: FootballTransferLoss) -> str:
-    """'Pocket Anchor joins. Mesh Reader leaves with 3 upgrades.'"""
+    """'Pocket Anchor joins. Hot Hand QB leaves with 3 upgrades.'"""
     return (f"{player_type_name(incoming)} joins. {player_type_name(loss.player)} leaves with "
             f"{upgrades_phrase(loss.upgrade_count)}.")
 

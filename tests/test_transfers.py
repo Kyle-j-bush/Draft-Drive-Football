@@ -244,6 +244,7 @@ def test_buying_a_transfer_replaces_the_player_and_drops_their_upgrades() -> Non
             assert offered is None or offered.transfer is None or offered.transfer.position is not position
 
 
+@pytest.mark.slow
 def test_every_position_filled_leaves_only_stat_cards() -> None:
     roster = _roster()
     players = {position: transfer_player(position, VERY_RARE, None, TRANSFER_BASE_STATS[position][VERY_RARE])
@@ -290,7 +291,7 @@ def test_shop_save_keeps_offer_stats_and_continues_identically() -> None:
 
 
 def test_version_seven_payload_migrates_unchanged() -> None:
-    assert CURRENT_SCHEMA_VERSION == 13
+    assert CURRENT_SCHEMA_VERSION == 14
     payload = {"run": {"shop": {"offers": {}}, "anything": [1, 2]}}
     # 7 -> 8 changes nothing; 8 -> 9 only adds the rival builder tag.
     assert migrate_payload(copy.deepcopy(payload), 7) == {

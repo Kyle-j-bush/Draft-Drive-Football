@@ -9,6 +9,7 @@ from math import isfinite
 from typing import Mapping
 
 from src.engine.football import (
+    FootballCardCopy,
     FootballDeckState,
     FootballMatchEvent,
     FootballMatchState,
@@ -20,6 +21,7 @@ from src.engine.football_card_effects import (
     scheme_reading,
     snap_situation,
 )
+from src.engine.football_card_upgrades import active_call_copy, copy_power_bonus
 from src.engine.football_coach_effects import coach_play_yards, halftime_power
 from src.engine.football_coaches import FootballCoachPerkKind, coaches_for_assignment
 from src.engine.football_decks import DEFENSIVE_SCHEME_CATALOG, OFFENSIVE_PLAY_CATALOG
@@ -553,13 +555,20 @@ def calculate_match_play_estimate(
     is_conversion: bool = False,
     rested_defense: bool = False,
     card_effects: bool = True,
+    offense_copy: FootballCardCopy | None = None,
+    defense_copy: FootballCardCopy | None = None,
 ) -> FootballPlayEstimate:
     """The estimate for ``play`` against ``scheme`` (default: the call in force),
     with every player's real energy and both cards' situational effects;
     ``rested_defense`` is the blind estimate's view: the defenders count as fresh
     (their energy would reveal past calls) and the call's own effect is left out
     (it would reveal the call). The play's effect is always in, unless
-    ``card_effects`` is False (the AI's measure of what an effect adds)."""
+    ``card_effects`` is False (the AI's measure of what an effect adds).
+
+    Card upgrades (plan step 22G): ``offense_copy`` is the copy being played (its
+    Power Upgrade counts). ``defense_copy`` is the call's copy; when left out and
+    the estimate is not blind, the copy of the call in force is used whenever
+    ``scheme`` is that call. A blind estimate never reads the call's copy."""
     if not isinstance(state, FootballMatchState):
         raise ValueError("Play estimate requires a FootballMatchState.")
     if not isinstance(play, OffensivePlayAction):
@@ -581,6 +590,11 @@ def calculate_match_play_estimate(
     # Plan step 22F's coach upgrades read only public facts (score, down, this
     # drive, owned decks), never the call, so the blind estimate has them too.
     coach_yards = coach_play_yards(state, play, side, is_conversion=is_conversion)
+    # Card upgrades: the played copy's always; the call's only when not blind.
+    if rested_defense:
+        defense_copy = None
+    elif defense_copy is None and active_scheme is state.current_drive_defensive_scheme:
+        defense_copy = active_call_copy(state)
     return calculate_play_estimate(
         offense,
         defense,
@@ -615,10 +629,13 @@ def calculate_match_play_estimate(
             + coach_yards
         ),
         # Halftime Adjustments' flat power rides with the cards' (before energy).
-        offense_card_power=offense_effect.power + halftime_power(state, side),
+        offense_card_power=(
+            offense_effect.power + halftime_power(state, side) + copy_power_bonus(offense_copy)
+        ),
         defense_card_power=(
             (defense_effect.power if defense_effect is not None else 0.0)
             + halftime_power(state, defending)
+            + copy_power_bonus(defense_copy)
         ),
         offense_volatility_scale=offense_effect.volatility_scale,
     )
@@ -704,6 +721,7 @@ def calculate_blind_play_estimate(
     offense_side: FootballTeamSide | None = None,
     is_conversion: bool = False,
     card_effects: bool = True,
+    offense_copy: FootballCardCopy | None = None,
 ) -> FootballBlindPlayEstimate:
     """The offense's estimate without knowing the defense's real call.
 
@@ -713,7 +731,8 @@ def calculate_blind_play_estimate(
     result unchanged. The offense's own players use their real energy; the
     defenders count as fully rested, because their real energy depends on their
     past calls. Previews and AI offense use this; resolution uses the real call
-    and everyone's real energy.
+    and everyone's real energy. ``offense_copy`` is the copy to be played: its own
+    card upgrades are public to its owner, the call's never are.
     """
     if not isinstance(state, FootballMatchState):
         raise ValueError("Play estimate requires a FootballMatchState.")
@@ -727,6 +746,7 @@ def calculate_blind_play_estimate(
                 state, play, scheme=scheme, offense_side=side, is_conversion=is_conversion,
                 rested_defense=True,  # their defenders' energy would reveal past calls
                 card_effects=card_effects,
+                offense_copy=offense_copy,
             ),
         )
         for scheme, weight in defense_call_weights(state, _opponent(side))

@@ -49,14 +49,13 @@ cornerbacks, safeties. Coach and special teams are separate from those slots.
   floor, defensive caps win); spot (offense, then the defense has the last word; each
   side at most once); clock; then cards.
 * Perk draws have no hand ceiling.
-* Every perk fires whenever its own trigger is met, whoever else is on the play. The 19
-  that used to name a partner ("WITH RB") trigger on one play or call family, which
+* Every perk fires whenever its own trigger is met, whoever else is on the play. The
+  perks that used to name a partner ("WITH RB") trigger on one play or call family, which
   already puts that position on the field, so dropping the partner changed none of their
   firing rates (measured in plan step 22B) and none of their values:
 
 | Perk | Limit | Values |
 |---|---|---|
-| Mesh Read | 1/drive | Toss Run of 4+ yards pulls 1 Play-Action card |
 | Checkdown | every | RB play after an incompletion +2 yards |
 | Orbit Breakaway | 1/half | completed Screen: 25% chance of +8 yards |
 | Outlet Repeat | 1/drive | Screen first down keeps the card |
@@ -100,6 +99,32 @@ format 12 renames old saves' players, [saves.md](saves.md)):
   they are in `scheme_keyed_defense` and the blind estimate treats defenders as fully
   rested.
 * Which callouts stay hidden: [defense.md](defense.md).
+
+Growing perks (plan step 22G, 2026-12-13). Two more types kept their type IDs and
+swapped their perk (save format 14 renames old saves' players, [saves.md](saves.md));
+Mesh Read and Green Dog are gone:
+
+| Type ID | Type / Perk | Tag | Rule |
+|---|---|---|---|
+| `qb_rb_mesh_reader` | Hot Hand QB / Hot Hand | +2 PER TD | QB +2 power for the rest of the game for each TD this game on a play the QB was in on; no cap |
+| `lb_s_green_dog_blitzer` | Late Bloomer / Grows Each Week | +1 PER GAME | +1 power for good after every game the team plays; no cap |
+
+* Hot Hand counts the team's non-reversed snaps this game that scored a touchdown with
+  the QB among the play's contributors (`FootballPerkHistory.touchdowns`), rebuilt from
+  the events, never saved; a two-point try or a TD on a play without the QB adds
+  nothing, and nothing carries to the next game. It adds to the QB's power in
+  `estimate_perk_inputs` on QB plays only, for both teams; it reads only public facts,
+  so the blind estimate and resolution agree, and it is not in `scheme_keyed_defense`.
+  The perk tray chip and status show the bonus so far ("QB +4", "NOW +4"), like
+  Momentum.
+* Late Bloomer's base power is 6 below the other linebacker specialists' (still above
+  Basic). `FootballShop.complete_match` (every game played: win or loss, regular season
+  or playoffs; never a Bye Week) adds +1 to its run power and counts
+  `FootballPlayer.games_played` (saved with the player; `player_growth` is the gain so
+  far, already inside its power). A Transfer joins at 0. Every power on screen is the
+  grown value; the Depth Chart card shows "GREW +N" and the card back and player popup
+  say how much it has grown over how many games. A rival's Late Bloomer grows +1 for
+  each pretend game its builder plays (week N's rival has grown N − 1).
 
 ## Transfers (save format 8)
 

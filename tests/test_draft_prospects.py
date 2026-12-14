@@ -52,7 +52,7 @@ TABLE = {
     "dline_s_interior_rusher": (58, 13, 46), "dline_s_stunt_tackle": (56, 14, 50),
     "lb_dline_front_fit_back": (54, 10, 56), "lb_dline_run_fit_captain": (54, 9, 54),
     "lb_cb_nickel_rover": (51, 8, 58), "lb_cb_hook_curl_reader": (50, 7, 56),
-    "lb_s_robber_backer": (53, 11, 56), "lb_s_green_dog_blitzer": (58, 15, 50),
+    "lb_s_robber_backer": (53, 11, 56), "lb_s_green_dog_blitzer": (47, 8, 56),
     "cb_dline_edge_corner": (52, 8, 56), "cb_dline_force_corner": (47, 6, 58),
     "cb_lb_nickel_matcher": (53, 9, 55), "cb_lb_underneath_bracket": (51, 7, 54),
     "cb_s_deep_half_corner": (54, 8, 50), "cb_s_trail_corner": (52, 9, 56),
@@ -266,7 +266,7 @@ V5_RETUNED = {
     "qb_wr_vertical_architect": (58, 14, 48), "qb_oline_silent_count": (52, 7, 54),
     "rb_qb_option_keeper": (53, 11, 54), "wr_qb_route_technician": (51, 7, 55),
     "dline_lb_a_gap_plug": (57, 9, 46), "cb_dline_force_corner": (55, 10, 52),
-    "cb_s_trail_corner": (57, 15, 50),
+    "cb_s_trail_corner": (57, 15, 50), "lb_s_green_dog_blitzer": (58, 15, 50),  # 22G Late Bloomer
 }
 
 

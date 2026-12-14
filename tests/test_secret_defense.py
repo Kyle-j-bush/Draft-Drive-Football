@@ -148,11 +148,12 @@ def test_replay_text_never_names_the_rival_call(tmp_path: Path) -> None:
     _assert_no_reveal(seen)
 
 
-def test_green_dog_swap_by_the_rival_says_only_that_it_changed() -> None:
+def test_an_older_saves_green_dog_swap_by_the_rival_says_only_that_it_changed() -> None:
+    """Green Dog is gone (plan step 22G), but a match saved before it keeps its events."""
     sim = simulator(scheme="deep_pass")
     template = sim.state.match_events[-1]
     swap = replace(template, action=FootballPerkDecision.GREEN_DOG_SWAP, card_id="medium_pass",
-                   possession=A, perk_activations=(FootballPerkActivation(K.GREEN_DOG, B),))
+                   possession=A, perk_activations=())
     result = outcome(swap, template, "Home", "Away")
     text = f"{result.headline} {result.detail} {' '.join(result.callouts)}"
     assert result.headline == "GREEN DOG · DEFENSE CHANGED"

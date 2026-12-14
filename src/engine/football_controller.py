@@ -268,6 +268,18 @@ class FootballGameController(ControllerSaveMixin):
         self._require_shop().remove_owned_card(copy_id)
         return self.state
 
+    def upgrade_owned_card(self, copy_id: str) -> FootballGameControllerState:
+        """Finish a bought Power or No-Tire Upgrade on one owned copy."""
+        self._require_phase(FootballRunPhase.PRE_MATCH_SHOP)
+        self._require_shop().upgrade_owned_card(copy_id)
+        return self.state
+
+    def pick_owned_card(self, copy_id: str) -> FootballGameControllerState:
+        """The Playbook pick for the pending service: a removal or a card upgrade."""
+        self._require_phase(FootballRunPhase.PRE_MATCH_SHOP)
+        self._require_shop().pick_owned_card(copy_id)
+        return self.state
+
     def cancel_card_removal(self) -> FootballGameControllerState:
         self._require_phase(FootballRunPhase.PRE_MATCH_SHOP)
         self._require_shop().cancel_card_removal()
@@ -407,21 +419,6 @@ class FootballGameController(ControllerSaveMixin):
         self._advance_match()
         return self.state
 
-    def respond_to_green_dog(
-        self, selection: str | DefensiveSchemeAction | None
-    ) -> FootballGameControllerState:
-        """Swap the active scheme for a hand scheme (copy id or scheme), or decline (None)."""
-        if (
-            selection is not None
-            and not isinstance(selection, DefensiveSchemeAction)
-            and type(selection) is not str
-        ):
-            raise ValueError("Green Dog selection must be a scheme card copy id, scheme, or None.")
-        self._require_decision(FootballHumanDecision.GREEN_DOG)
-        self._require_simulator().resolve_green_dog(selection)
-        self._advance_match()
-        return self.state
-
     def choose_fourth_down(
         self, action: FootballFourthDownAction
     ) -> FootballGameControllerState:
@@ -530,9 +527,6 @@ class FootballGameController(ControllerSaveMixin):
             if awaited is FootballAwaitedAction.TOSS_CHOICE:
                 # The rival won the toss and chooses on its own decision stream.
                 simulator.resolve_toss_choice(self._ai.choose_toss_choice(simulator.state))
-                continue
-            if awaited is FootballAwaitedAction.GREEN_DOG_DECISION:
-                simulator.resolve_green_dog(self._ai.choose_green_dog(simulator.state))
                 continue
             bonus = self._ai.choose_bonus_card(simulator.state)
             if bonus is not None:
@@ -696,9 +690,6 @@ class FootballGameController(ControllerSaveMixin):
         elif match.awaited_action is FootballAwaitedAction.CONVERSION:
             if match.possession is FootballTeamSide.TEAM_A:
                 return FootballHumanDecision.CONVERSION
-        elif match.awaited_action is FootballAwaitedAction.GREEN_DOG_DECISION:
-            if match.possession is FootballTeamSide.TEAM_B:
-                return FootballHumanDecision.GREEN_DOG
         return None
 
     def _require_phase(self, expected: FootballRunPhase) -> None:

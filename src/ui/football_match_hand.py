@@ -48,6 +48,7 @@ from src.engine.football_decks import (
 from src.ui.football_player_perks import activation_preview_note
 from src.engine.football_bonus_cards import bonus_card_required
 from src.engine.football_card_effects import play_clock_seconds, snap_situation
+from src.engine.football_card_upgrades import active_call_copy
 from src.engine.football_estimates import calculate_blind_play_estimate
 from src.engine.football_player_catalog import PLAYER_TYPES_BY_PERK
 from src.ui.football_card_faces import bonus_face, draw_card_face, play_face, scheme_face
@@ -154,7 +155,7 @@ def active_group(
     decision = state.human_decision
     if decision in (FootballHumanDecision.OFFENSIVE_PLAY, FootballHumanDecision.CONVERSION):
         return OFFENSE
-    if decision in (FootballHumanDecision.DEFENSIVE_SCHEME, FootballHumanDecision.GREEN_DOG):
+    if decision is FootballHumanDecision.DEFENSIVE_SCHEME:
         return DEFENSE
     return None
 
@@ -505,13 +506,18 @@ class HandView:
         catalog = OFFENSIVE_PLAY_CATALOG if group == OFFENSE else DEFENSIVE_SCHEME_CATALOG
         return catalog[card.card_id].name
 
-    def card_preview(self, match: FootballMatchState, card_id: str) -> "CardPreview":
-        """Live expected yards and clock for an offensive card, or printed base values."""
+    def card_preview(
+        self, match: FootballMatchState, card_id: str, copy: FootballCardCopy | None = None,
+    ) -> "CardPreview":
+        """Live expected yards and clock for an offensive card, or printed base values.
+        ``copy`` is the human's own copy: its Power Upgrade is in the estimate."""
         definition = OFFENSIVE_PLAY_CATALOG[card_id]
         if not preview_is_live(match):
             clock = "—" if match.period >= 3 else f"{definition.clock_seconds}s"  # no clock in OT
             return CardPreview(f"{whole_yards(definition.base_yards)}", clock, False)
-        key = (id(match), match.match_events[-1].sequence if match.match_events else 0, card_id)
+        upgrades = copy.upgrades if copy is not None else ()
+        key = (id(match), match.match_events[-1].sequence if match.match_events else 0, card_id,
+               upgrades)
         if self._estimate_cache is None or len(self._estimate_cache) > 64:
             self._estimate_cache = {}
         cached = self._estimate_cache.get(key)
@@ -522,7 +528,7 @@ class HandView:
             # The rival's call is secret: average over every call it owns.
             estimate = calculate_blind_play_estimate(
                 match, definition.action, offense_side=FootballTeamSide.TEAM_A,
-                is_conversion=conversion,
+                is_conversion=conversion, offense_copy=copy,
             )
             # Two-point tries and overtime are untimed.
             untimed = conversion or match.period >= 3
@@ -625,7 +631,7 @@ class HandView:
             face = bonus_face(bonus)
         elif group == OFFENSE:
             definition = OFFENSIVE_PLAY_CATALOG[card.card_id]
-            preview = self.card_preview(match, card.card_id)
+            preview = self.card_preview(match, card.card_id, None if fallback else card)
             face = play_face(
                 definition,
                 cells=((preview.yards, "EST YDS" if preview.live else "BASE YDS"),
@@ -636,6 +642,8 @@ class HandView:
                 flash=self._flash,
                 tag=None if fallback else play_tag(definition, match),
             )
+            if not fallback and card.upgrades:
+                face = replace(face, upgrades=card.upgrades)
         else:
             definition = DEFENSIVE_SCHEME_CATALOG[card.card_id]
             face = scheme_face(definition, bars={position: energy[position] for position in definition.contributors},
@@ -643,6 +651,8 @@ class HandView:
                                tag=None if fallback else scheme_tag(definition, match, in_force=active_slot))
             if fallback:
                 face = replace(face, band_text="FALLBACK", band_color=MATCH_FOCUS)
+            elif card.upgrades:
+                face = replace(face, upgrades=card.upgrades)
         edge = MATCH_FOCUS if highlighted or active_slot else (
             MATCH_GOLD if bonus is not None else MATCH_PANEL_EDGE)
         layout = draw_card_face(surface, rect, face, edge=edge, border=4 if highlighted or active_slot else 2)
@@ -672,9 +682,19 @@ class HandView:
             veil.fill((*MATCH_CANVAS[:3], 170))
             surface.blit(veil, rect.topleft)
 
-    def card_tooltip(self, match: FootballMatchState, card_id: str) -> tuple[str, ...]:
+    def card_tooltip(
+        self, match: FootballMatchState, card_id: str, copy_id: str | None = None,
+    ) -> tuple[str, ...]:
         """The hover/focus tooltip lines for an offense card (empty without a live estimate)."""
-        return self.card_preview(match, card_id).tooltip
+        return self.card_preview(match, card_id, self.hand_copy(match, copy_id)).tooltip
+
+    @staticmethod
+    def hand_copy(match: FootballMatchState, copy_id: str | None) -> FootballCardCopy | None:
+        """The human's offense copy with ``copy_id`` (None for the fallback)."""
+        deck = match.team_a_offense_deck
+        if copy_id is None or deck is None:
+            return None
+        return next((card for card in deck.owned if card.copy_id == copy_id), None)
 
     def _draw_fallback(
         self,
@@ -705,7 +725,8 @@ class HandView:
             and match.status.value != "completed"
         )
         if scheme is not None and human_defending and isinstance(scheme, DefensiveSchemeAction):
-            card = FootballCardCopy("active-scheme-display", scheme.value)
+            # The human's own copy in force, so its upgrade marks show.
+            card = active_call_copy(match) or FootballCardCopy("active-scheme-display", scheme.value)
             self._draw_card(surface, rect, card, DEFENSE, match, selectable=False, enabled=True,
                             reason=None, highlighted=False, ghost=False, active_slot=True)
             ribbon_fill = MATCH_FOCUS

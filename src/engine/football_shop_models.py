@@ -15,6 +15,7 @@ from src.engine.football_decks import (
     FootballSchemeDefinition,
 )
 from src.engine.football_enums import (
+    FootballCardUpgrade,
     FootballCoachUpgradeEffect,
     FootballPosition,
     FootballTransferTier,
@@ -32,6 +33,11 @@ MAX_PLAY_SCHEME_SLOTS = 6
 MAX_COACH_UPGRADE_SLOTS = 2
 MAX_FUTURE_SHOP_AP_BONUS = 2
 CARD_REMOVAL_COST = 2
+# Card upgrades (plan step 22G): shop-only services like Remove One Card.
+CARD_UPGRADE_COSTS = MappingProxyType({
+    FootballCardUpgrade.POWER: 3,
+    FootballCardUpgrade.NO_TIRE: 4,
+})
 MIN_PLAYBOOK_DECK_SIZE = 4
 TRANSFER_COSTS = MappingProxyType({
     FootballTransferTier.RARE: 4,
@@ -64,7 +70,9 @@ RARITY_WEIGHTS = MappingProxyType(
 # each rarity's group); the rest are the Common plays and calls and the bonus and
 # energy cards. Bonus and energy cards keep their old weights (24 / 12 / 6), and
 # the old Common 58 is split between the Common plays and calls and the cycle
-# cards. Rare bonus includes Remove One Card's 4 (``REMOVE_ONE_CARD_CHANCE``).
+# cards. Rare bonus includes Remove One Card's 4 (``REMOVE_ONE_CARD_CHANCE``) and
+# Power Upgrade's 4; Very Rare bonus includes No-Tire Upgrade's 2
+# (``CARD_UPGRADE_CHANCES``), so the other bonus and energy cards keep 4 and 4.
 # Groups of a locked rarity drop out and the rest keep their proportions.
 PLAY_SCHEME_GROUP_WEIGHTS = MappingProxyType(
     {
@@ -106,6 +114,14 @@ RARITY_UNLOCK_WEEKS = MappingProxyType(
 # as one of three Rare Plays & Schemes cards (12% x 1/3) as its own pre-roll in
 # every shop, and those 4 points come out of the Rare weight while it can show.
 REMOVE_ONE_CARD_CHANCE = 0.04
+# The card upgrades (plan step 22G) obey the rarity lock: once their rarity is
+# unlocked, each Plays & Schemes slot first rolls them at these chances (after
+# Remove One Card's), and the same points come out of their rarity's bonus and
+# energy group while they can show. Each is offered at most once per visit.
+CARD_UPGRADE_CHANCES = MappingProxyType({
+    FootballCardUpgrade.POWER: 0.04,
+    FootballCardUpgrade.NO_TIRE: 0.02,
+})
 
 
 def rarity_unlocked(rarity: FootballShopRarity, game_number: int) -> bool:
@@ -227,6 +243,13 @@ class FootballShopCard:
     is_removal: bool = False
     coach_upgrade_effect: FootballCoachUpgradeEffect | None = None
     transfer: FootballTransfer | None = None
+    # A card-upgrade service (plan step 22G): bought, then one owned copy is picked.
+    card_upgrade: FootballCardUpgrade | None = None
+
+    @property
+    def is_card_pick(self) -> bool:
+        """A Playbook-pick service: Remove One Card or a card upgrade."""
+        return self.is_removal or self.card_upgrade is not None
 
     def __post_init__(self) -> None:
         if not isinstance(self.card_id, str) or not self.card_id.strip():
@@ -277,6 +300,14 @@ class FootballShopCard:
             raise ValueError("A shop card cannot be both a play and a bonus card.")
         if self.is_removal and self.section is not FootballShopSection.PLAYS_SCHEMES:
             raise ValueError("Removal offers are only valid in the play/scheme section.")
+        if self.card_upgrade is not None and (
+            not isinstance(self.card_upgrade, FootballCardUpgrade)
+            or self.section is not FootballShopSection.PLAYS_SCHEMES
+            or self.is_removal
+            or self.football_card is not None
+            or self.bonus_card is not None
+        ):
+            raise ValueError("A card upgrade is a play/scheme service of its own.")
         if self.section is FootballShopSection.COACH_UPGRADES:
             if (
                 not isinstance(
@@ -329,6 +360,8 @@ class FootballShopState:
     run_purchased_upgrades: tuple[FootballUpgrade, ...]
     offensive_deck: tuple[FootballCardCopy, ...]
     defensive_deck: tuple[FootballCardCopy, ...]
+    # The pending Playbook pick: Remove One Card or a card upgrade (its card says
+    # which), bought and waiting for an owned copy or a cancel.
     pending_removal: FootballShopCard | None
     owned_coach_upgrades: tuple[FootballShopCard, ...] = ()
     future_shop_ap_bonus: int = 0

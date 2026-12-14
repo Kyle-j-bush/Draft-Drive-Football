@@ -41,7 +41,6 @@ class FootballHumanDecision(str, Enum):
     FOURTH_DOWN = "fourth_down"
     CONVERSION = "conversion"
     CHALLENGE = "challenge"
-    GREEN_DOG = "green_dog"
     # The coin toss (plan step 15): the human always calls it; TOSS_CHOICE only
     # when the human won (the AI's choice is made at once).
     COIN_TOSS = "coin_toss"

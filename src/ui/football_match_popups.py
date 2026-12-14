@@ -319,7 +319,7 @@ def draw_pile_popup(
         pixel.rect(surface, MATCH_PANEL_HIGH, card_rect, border_radius=RADIUS_9)
         pixel.rect(surface, MATCH_PANEL_EDGE, card_rect, STROKE_2, border_radius=RADIUS_9)
         draw_identity_tile(surface, pygame.Rect(card_rect.left + 8, card_rect.top + 8, card_rect.width - 16, 92),
-                           identity)
+                           identity, card.upgrades)
         name_font = plain_font(TEXT_13)
         y = card_rect.top + 108
         for line in wrap_text_lines(name.upper(), name_font, card_rect.width - 8)[:2]:

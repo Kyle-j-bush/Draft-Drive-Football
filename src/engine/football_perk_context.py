@@ -185,6 +185,18 @@ class FootballPerkHistory:
             and (snap.first_down or snap.touchdown)
         )
 
+    def touchdowns(self, team: FootballTeamSide, position: FootballPosition) -> int:
+        """``team``'s non-reversed snaps this game that scored a touchdown with
+        ``position`` among the play's contributors (Hot Hand). Two-point tries
+        are not snaps; a turnover returned for a score is the other team's."""
+        from src.engine.football_decks import OFFENSIVE_PLAY_CATALOG
+
+        return sum(
+            1 for snap in self.snaps
+            if snap.team is team and snap.touchdown and not snap.reversed
+            and position in OFFENSIVE_PLAY_CATALOG[snap.play.value].contributors
+        )
+
 
 def perk_history(state: FootballMatchState) -> FootballPerkHistory:
     return _history(state.match_events, state.awaited_action, state.period)
@@ -482,6 +494,13 @@ def estimate_perk_inputs(
         if amount > 0:
             power.append(("offense", FootballPosition.RB, amount))
             fire(K.MOMENTUM, offense_side, amount)
+    perk = has(offense_perks, K.HOT_HAND)
+    if perk is not None and FootballPosition.QB in offense_slots:
+        # +power for each touchdown this game on a play the QB was in on; no cap.
+        amount = perk.value("power") * history.touchdowns(offense_side, FootballPosition.QB)
+        if amount > 0:
+            power.append(("offense", FootballPosition.QB, amount))
+            fire(K.HOT_HAND, offense_side, amount)
     perk = has(offense_perks, K.DECOY)
     if perk is not None and FootballPosition.WR in offense_slots:
         for slot in offense_slots:

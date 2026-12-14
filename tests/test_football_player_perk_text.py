@@ -63,8 +63,8 @@ def test_limit_tags_and_no_partner_wording() -> None:
     assert not hasattr(wording, "partner_tag")
     pylon = player_perk(FootballPlayerPerkKind.PYLON_REACH)
     assert limit_label(pylon) == "1/GAME"
-    mesh = player_perk(FootballPlayerPerkKind.MESH_READ)
-    assert limit_label(mesh) == "1/DRIVE"
+    motion = player_perk(FootballPlayerPerkKind.MOTION_JUMP)
+    assert limit_label(motion) == "1/DRIVE"
     for item in SPECIALISTS:
         text = perk_card_line(item.perk) + " " + perk_rules(item.perk)
         assert "partner" not in text.lower() and "WITH " not in text

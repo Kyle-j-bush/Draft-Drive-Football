@@ -18,7 +18,9 @@ of the team that played it its own bars on top; nobody goes over four bars.
 Energy is rebuilt from match events like perk history (``football_perk_context``)
 and cached; nothing is saved. Kicks, two-point tries, and snaps a Challenge
 overturned neither cost energy nor count as rest. A 4th-down play of a team with
-Go-For-It Coach (plan step 22F) costs its two contributors nothing.
+Go-For-It Coach (plan step 22F) costs its two contributors nothing, and so does a
+card copy with a No-Tire Upgrade (plan step 22G): its two players lose nothing when
+it is played, or on each rival snap while it is the call in force.
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ from src.engine.football_enums import (
     FootballTeamSide,
     OffensivePlayAction,
 )
+from src.engine.football_card_upgrades import no_tire_copy_ids
 from src.engine.football_coaches import DEFENSIVE_POSITIONS, OFFENSIVE_POSITIONS
 from src.engine.football_decks import (
     BONUS_CARD_CATALOG,
@@ -158,13 +161,31 @@ def free_fourth_down_sides(state: FootballMatchState) -> frozenset:
     )
 
 
+def _call_copy_after(event, call_copy: str | None) -> str | None:
+    """The copy id of the call in force after ``event``: a new drive's call, a Hard
+    rival's reset, or an older save's Green Dog swap; else unchanged."""
+    from src.engine.football_enums import FootballPerkDecision
+
+    if isinstance(event.action, DefensiveSchemeAction):
+        return event.card_copy_id
+    if event.defense_reset is not None:
+        return event.defense_reset[1]
+    if event.action is FootballPerkDecision.GREEN_DOG_SWAP:
+        return event.card_copy_id
+    return call_copy
+
+
 def _apply(
     event, energy: dict, drive_offense, previous_period, overturned, owners,
     pre_down: int = 1, free_fourth: frozenset = frozenset(),
+    no_tire: frozenset = frozenset(), call_copy: str | None = None,
 ) -> tuple:
-    """One event's effect on everyone's bars; returns (drive offense, period).
-    ``pre_down`` is the down before the event (the previous event's); a 4th-down
-    play of a team in ``free_fourth`` costs its two contributors nothing."""
+    """One event's effect on everyone's bars; returns (drive offense, period, the
+    call in force's copy id after it). ``pre_down`` is the down before the event
+    (the previous event's); a 4th-down play of a team in ``free_fourth`` costs its
+    two contributors nothing; so does a played copy in ``no_tire`` (No-Tire
+    Upgrade), and the call in force (``call_copy``) in ``no_tire`` costs its
+    defenders nothing."""
     action_period = previous_period if previous_period is not None else event.period
     result = event.play_result
     if isinstance(event.action, FootballBonusCardAction):
@@ -192,6 +213,10 @@ def _apply(
         )
         if pre_down == 4 and drive_offense in free_fourth:
             offense_cost = 0.0  # Go-For-It Coach (plan step 22F)
+        if event.card_copy_id is not None and event.card_copy_id in no_tire:
+            offense_cost = 0.0  # the played copy's No-Tire Upgrade (plan step 22G)
+        if call_copy is not None and call_copy in no_tire:
+            defense_cost = 0.0  # the call in force's No-Tire Upgrade
         for side, positions, in_play, cost in (
             (drive_offense, OFFENSIVE_POSITIONS, played, offense_cost),
             (defense, DEFENSIVE_POSITIONS, called, defense_cost),
@@ -205,7 +230,7 @@ def _apply(
     if event.period > action_period:
         # The half (or an overtime round) ended on this event: everyone is fresh.
         energy.update(_FULL)
-    return drive_offense, event.period
+    return drive_offense, event.period, _call_copy_after(event, call_copy)
 
 
 def _rebuild(state: FootballMatchState, history: list | None = None) -> EnergyMap:
@@ -214,14 +239,17 @@ def _rebuild(state: FootballMatchState, history: list | None = None) -> EnergyMa
     overturned = {sequence for event in events for sequence in event.reverses_event_sequences}
     owners = bonus_card_owners(state)
     free_fourth = free_fourth_down_sides(state)
+    no_tire = no_tire_copy_ids(state)
     drive_offense: FootballTeamSide | None = None
     previous_period: int | None = None
+    call_copy: str | None = None
     pre_down = 1
     for event in events:
         if history is not None:
             history.append(MappingProxyType(dict(energy)))
-        drive_offense, previous_period = _apply(
-            event, energy, drive_offense, previous_period, overturned, owners, pre_down, free_fourth
+        drive_offense, previous_period, call_copy = _apply(
+            event, energy, drive_offense, previous_period, overturned, owners, pre_down, free_fourth,
+            no_tire, call_copy,
         )
         pre_down = event.down
     final = MappingProxyType(energy)
@@ -237,9 +265,10 @@ class _Entry:
     sides: dict  # side -> MappingProxyType of position -> bars
     drive_offense: FootballTeamSide | None
     period: int | None
+    call_copy: str | None = None  # the call in force's copy id
 
 
-# (id of a history's last event, Go-For-It sides) -> its entry. Histories share
+# (id of a history's last event, Go-For-It sides, No-Tire copies) -> its entry. Histories share
 # event objects, so a history one event longer than a cached one is updated from it
 # in one step (unless the new event reverses earlier snaps, which needs a full
 # rebuild).
@@ -253,12 +282,13 @@ def _entry(state: FootballMatchState) -> _Entry:
         energy = MappingProxyType(dict(_FULL))
         return _Entry(events, energy, _split(energy), None, None)
     free_fourth = free_fourth_down_sides(state)
-    cached = _CACHE.get((id(events[-1]), free_fourth))
+    no_tire = no_tire_copy_ids(state)
+    cached = _CACHE.get((id(events[-1]), free_fourth, no_tire))
     if cached is not None and cached.events is events:
         return cached
     if cached is not None and len(cached.events) == len(events) and cached.events[-1] is events[-1]:
         return cached
-    previous = _CACHE.get((id(events[-2]), free_fourth)) if len(events) > 1 else None
+    previous = _CACHE.get((id(events[-2]), free_fourth, no_tire)) if len(events) > 1 else None
     last = events[-1]
     if (
         previous is not None
@@ -268,28 +298,29 @@ def _entry(state: FootballMatchState) -> _Entry:
     ):
         energy = dict(previous.energy)
         # Reversals only point back, so nothing earlier can overturn the new event.
-        drive_offense, period = _apply(
+        drive_offense, period, call_copy = _apply(
             last, energy, previous.drive_offense, previous.period, frozenset(), bonus_card_owners(state),
-            events[-2].down, free_fourth,
+            events[-2].down, free_fourth, no_tire, previous.call_copy,
         )
         frozen = MappingProxyType(energy)
-        entry = _Entry(events, frozen, _split(frozen), drive_offense, period)
+        entry = _Entry(events, frozen, _split(frozen), drive_offense, period, call_copy)
     else:
         history_energy = dict(_FULL)
         overturned = {sequence for event in events for sequence in event.reverses_event_sequences}
         owners = bonus_card_owners(state)
-        drive_offense, period = None, None
+        drive_offense, period, call_copy = None, None, None
         pre_down = 1
         for event in events:
-            drive_offense, period = _apply(
+            drive_offense, period, call_copy = _apply(
                 event, history_energy, drive_offense, period, overturned, owners, pre_down, free_fourth,
+                no_tire, call_copy,
             )
             pre_down = event.down
         frozen = MappingProxyType(history_energy)
-        entry = _Entry(events, frozen, _split(frozen), drive_offense, period)
+        entry = _Entry(events, frozen, _split(frozen), drive_offense, period, call_copy)
     if len(_CACHE) >= _CACHE_SIZE:
         _CACHE.clear()
-    _CACHE[(id(last), free_fourth)] = entry
+    _CACHE[(id(last), free_fourth, no_tire)] = entry
     return entry
 
 

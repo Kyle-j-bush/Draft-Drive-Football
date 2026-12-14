@@ -15,7 +15,9 @@ from src.engine.football import (
 )
 from src.engine.football_enums import FootballCoachUpgradeKind
 from src.engine.football_roster import FootballRoster
+from src.engine.football_card_upgrades import upgradable
 from src.engine.football_player_catalog import (
+    grown_after_game,
     transfer_player,
 )
 from src.engine.football_decks import (
@@ -377,9 +379,16 @@ class FootballShop(ShopOffersMixin):
         return apply_player_upgrades(self._roster, self._pending_player_upgrades)
 
     def complete_match(self) -> None:
+        """A game was played (win or loss, regular season or playoffs; never a Bye
+        Week): next-match upgrades expire and growing players (Late Bloomer) gain
+        their power for good."""
         if not self._finished:
             raise ValueError("A match can only complete after the shop is finished.")
         self._pending_player_upgrades.clear()
+        self._roster = replace(self._roster, players={
+            position: grown_after_game(player)
+            for position, player in self._roster.players.items()
+        })
 
     def buy_upgrade(self, upgrade: FootballUpgrade | int) -> FootballShopState:
         if isinstance(upgrade, bool):
@@ -453,7 +462,7 @@ class FootballShop(ShopOffersMixin):
             section is FootballShopSection.PLAYS_SCHEMES
             and slot_index in self._play_slots_purchased
         ) or (
-            selected.is_removal
+            selected.is_card_pick
             and purchase_key in self._purchased
         ):
             raise ValueError("This card has already been purchased during this visit.")
@@ -467,11 +476,14 @@ class FootballShop(ShopOffersMixin):
             raise ValueError("Card cost exceeds the remaining AP.")
         if not selected.eligible(self._roster):
             raise ValueError("Card is no longer eligible for this roster.")
-        if selected.is_removal:
-            if not self._removable_cards():
+        if selected.is_card_pick:
+            if selected.is_removal and not self._removable_cards():
                 raise ValueError("Both decks are at the 4-card minimum.")
+            if selected.card_upgrade is not None and not self._upgradable_cards(selected.card_upgrade):
+                raise ValueError("No owned play or defense call can take this upgrade.")
             if self._pending_removal is not None:
                 raise ValueError("A card removal is already pending.")
+            # Like Remove One Card, the AP is spent when a copy is picked.
             self._pending_removal = selected
             self._pending_removal_slot = slot_index
             return self.state
@@ -527,7 +539,7 @@ class FootballShop(ShopOffersMixin):
     def remove_owned_card(self, copy_id: str) -> FootballShopState:
         self._require_open()
         pending = self._pending_removal
-        if pending is None:
+        if pending is None or not pending.is_removal:
             raise ValueError("Buy the removal offer before selecting a card.")
         if not isinstance(copy_id, str) or not copy_id.strip():
             raise ValueError("Card copy identifier must be a non-empty string.")
@@ -580,7 +592,59 @@ class FootballShop(ShopOffersMixin):
         self._pending_removal_slot = None
         return self.state
 
+    def upgrade_owned_card(self, copy_id: str) -> FootballShopState:
+        """Finish a bought card upgrade on the exact owned copy ``copy_id`` (a play
+        or defense call that does not have that upgrade yet) and spend its AP."""
+        self._require_open()
+        pending = self._pending_removal
+        if pending is None or pending.card_upgrade is None:
+            raise ValueError("Buy a card upgrade before selecting a card.")
+        if not isinstance(copy_id, str) or not copy_id.strip():
+            raise ValueError("Card copy identifier must be a non-empty string.")
+        if pending.cost > self._remaining_ap:
+            raise ValueError("Card upgrade cost exceeds the remaining AP.")
+        upgrade = pending.card_upgrade
+        for attribute in ("_offensive_deck", "_defensive_deck"):
+            deck = getattr(self, attribute)
+            index = next((i for i, card in enumerate(deck) if card.copy_id == copy_id), None)
+            if index is None:
+                continue
+            if not upgradable(deck[index], upgrade):
+                raise ValueError("That card copy cannot take this upgrade.")
+            setattr(self, attribute, deck[:index] + (deck[index].with_upgrade(upgrade),) + deck[index + 1:])
+            break
+        else:
+            raise ValueError("Card copy is not owned by either deck.")
+        self._remaining_ap -= pending.cost
+        self._purchased[(pending.section, pending.card_id)] = pending
+        self._pending_removal = None
+        self._mark_play_slot_purchased(pending, self._pending_removal_slot)
+        self._pending_removal_slot = None
+        return self.state
+
+    def pick_owned_card(self, copy_id: str) -> FootballShopState:
+        """The Playbook pick for whichever service is pending (removal or upgrade)."""
+        pending = self._pending_removal
+        if pending is not None and pending.card_upgrade is not None:
+            return self.upgrade_owned_card(copy_id)
+        return self.remove_owned_card(copy_id)
+
+    def _upgradable_cards(self, upgrade) -> tuple[FootballCardCopy, ...]:
+        return tuple(
+            card for card in self._offensive_deck + self._defensive_deck if upgradable(card, upgrade)
+        )
+
+    def pickable_copy_ids(self) -> frozenset[str]:
+        """Copies the pending Playbook pick may choose (none without one)."""
+        pending = self._pending_removal
+        if pending is None:
+            return frozenset()
+        if pending.card_upgrade is not None:
+            return frozenset(card.copy_id for card in self._upgradable_cards(pending.card_upgrade))
+        return frozenset(card.copy_id for card in self._removable_cards())
+
     def cancel_card_removal(self) -> FootballShopState:
+        """Cancel the pending Playbook pick (a removal or a card upgrade); no AP spent."""
         self._require_open()
         if self._pending_removal is None:
             raise ValueError("There is no card removal to cancel.")

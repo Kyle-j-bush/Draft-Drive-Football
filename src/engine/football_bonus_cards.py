@@ -241,9 +241,9 @@ class BonusCardsMixin:
             reversed_sequences = tuple(
                 range(len(snapshot.match_events) + 1, len(self.state.match_events) + 1)
             )
-            # Card moves stay after a Challenge, and a Green Dog swap is one: the
-            # swapped-in scheme stays active for the restored drive.
-            # A Hard rival's silent change of call is a card move too.
+            # Card moves stay after a Challenge: a Hard rival's silent change of
+            # call (or an older save's Green Dog swap) stays active for the
+            # restored drive.
             swapped_scheme = next(
                 (
                     scheme

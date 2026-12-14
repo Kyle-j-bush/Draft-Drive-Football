@@ -44,7 +44,8 @@ from src.engine.football_rules import (
 
 
 def _swapped_scheme(event: FootballMatchEvent) -> DefensiveSchemeAction | None:
-    """The call an event put in force mid-drive: Green Dog's swap or a Hard reset."""
+    """The call an event put in force mid-drive: a Hard reset (or, in an older
+    save, a Green Dog swap)."""
     if event.defense_reset is not None:
         return DEFENSIVE_SCHEME_CATALOG[event.defense_reset[0]].action
     if event.action is FootballPerkDecision.GREEN_DOG_SWAP and event.card_id:
@@ -53,8 +54,8 @@ def _swapped_scheme(event: FootballMatchEvent) -> DefensiveSchemeAction | None:
 
 
 def active_scheme_copy_id(state: FootballMatchState) -> str | None:
-    """The card copy of the call in force: its drive's call, a Green Dog swap, or a
-    Hard rival's reset, whichever came last."""
+    """The card copy of the call in force: its drive's call, a Hard rival's reset
+    (or an older save's Green Dog swap), whichever came last."""
     for event in reversed(state.match_events):
         if event.defense_reset is not None:
             return event.defense_reset[1]

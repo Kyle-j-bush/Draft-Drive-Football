@@ -58,11 +58,12 @@ def _ordinal(value: float) -> str:
 
 # kind -> (card line, full rules); each receives the perk's values mapping.
 _WORDING = {
-    K.MESH_READ: (
-        lambda v: f"Toss Run of {_n(v['yards'])}+ yds: pull a Play-Action card (1/drive)",
-        lambda v: f"When your non-turnover Toss Run gains {_yd(v['yards'])} or more, the first "
-                  "Play-Action card in your draw pile (else your discard pile) joins your hand "
-                  "as an extra card. Nothing happens if you have none. Once per drive.",
+    K.HOT_HAND: (
+        lambda v: f"Each TD the QB is in on: QB +{_n(v['power'])} power this game",
+        lambda v: f"Each time a play your QB contributes to (Toss Run, Option, Deep) scores a "
+                  f"touchdown, your QB gets +{_n(v['power'])} power for the rest of that game, "
+                  "with no cap. Back to normal next game. Two-point tries and challenged plays "
+                  "don't count.",
     ),
     K.OPTION_LEDGER: (
         lambda v: f"{_ordinal(v['families'])} different play family in a drive: draw {_n(v['cards'])} (1/game)",
@@ -259,11 +260,12 @@ _WORDING = {
         lambda v: f"When a rival drive ends in a punt or a turnover on downs, your next drive "
                   f"starts {_yd(v['yards'])} further upfield, after any return.",
     ),
-    K.GREEN_DOG: (
-        lambda v: "Rival converts 3rd/4th: swap your scheme (1/game)",
-        lambda v: "When the rival converts a 3rd or 4th down, you may swap the active scheme "
-                  "for one in your hand; the old one is discarded and you draw a replacement. "
-                  "Offered on each conversion until used. Once per game.",
+    K.GROWS_EACH_WEEK: (
+        lambda v: f"+{_n(v['power'])} power for good after every game played",
+        lambda v: f"Starts weaker than other linebackers. After every game it plays for your "
+                  f"team this run (win or loss, playoffs included), it gains "
+                  f"+{_n(v['power'])} power for the rest of the run, with no cap. A Bye Week is "
+                  "not a game.",
     ),
     K.KEEP_IT_INBOUNDS: (
         lambda v: f"Leading in 2nd half: rival completions +{_n(v['seconds'])} seconds",
@@ -396,6 +398,8 @@ _TAGS = {
     K.CLOSER: lambda v: f"LAST {_clock(v['window_seconds'])}",
     K.WAKES_UP_LATE: lambda v: "2ND HALF",
     K.MOMENTUM: lambda v: f"UP TO +{_n(v['cap'])}",
+    K.HOT_HAND: lambda v: f"+{_n(v['power'])} PER TD",
+    K.GROWS_EACH_WEEK: lambda v: f"+{_n(v['power'])} PER GAME",
     K.DECOY: lambda v: "WR PLAYS",
     K.FRESH_LEGS: lambda v: f"{_n(v['bars'])}+ BARS",
     K.INSPIRE: lambda v: f"{_n(v['bars'])}+ BARS",
@@ -445,7 +449,7 @@ def activation_result(activation: FootballPerkActivation) -> str:
                 else f"RIVAL DL {MINUS}{_n(perk.value('power'))} THIS DRIVE")
     if kind is K.CAPTAINS_ADJUSTMENT:
         return f"LB +{_n(perk.value('power'))} REST OF DRIVE"
-    if kind in (K.CLOSER, K.WAKES_UP_LATE, K.MOMENTUM):
+    if kind in (K.CLOSER, K.WAKES_UP_LATE, K.MOMENTUM, K.HOT_HAND):
         owner = "RB" if kind is K.MOMENTUM else "QB"
         sign = MINUS if value < 0 else "+"
         return f"{owner} {sign}{_n(abs(value))} POWER"
@@ -456,7 +460,6 @@ def activation_result(activation: FootballPerkActivation) -> str:
     if kind in (K.INSPIRE, K.SIDELINE_HELP):
         return f"{'OTHERS' if kind is K.INSPIRE else 'DEFENDERS'} +{_n(value)} POWER"
     text = {
-        K.MESH_READ: lambda: "PULLED A PLAY-ACTION",
         K.OPTION_LEDGER: lambda: f"DREW {_n(value)}",
         K.HURRY_UP_CAPTAIN: lambda: f"CLOCK {_n(value)}s",
         K.CHECKDOWN: lambda: f"+{_n(value)} YDS",
@@ -480,7 +483,7 @@ def activation_result(activation: FootballPerkActivation) -> str:
         K.HOLD_THE_LINE: lambda: "STOPPED SHORT",
         K.READ_KEYS: lambda: "RIVAL HAND READ",
         K.SHORT_FIELD: lambda: f"+{_n(value)} YDS FIELD",
-        K.GREEN_DOG: lambda: "SCHEME SWAPPED",
+        K.GROWS_EACH_WEEK: lambda: f"+{_n(perk.value('power'))} POWER",
         K.KEEP_IT_INBOUNDS: lambda: f"+{_n(value)}s CLOCK",
         K.BRACKET: lambda: "RIVAL DISCARDS",
         K.DEEP_LOCK: lambda: f"CAPPED AT {_n(perk.value('cap'))}",
@@ -535,7 +538,7 @@ def activation_preview_note(activation: FootballPerkActivation) -> str:
         return f"+{_n(activation.value)} yd {name}"
     if kind is K.SAFETY_BLITZ:
         return f"+{_pct(perk.value('incompletion'))} inc {name}"
-    if kind in (K.CLOSER, K.WAKES_UP_LATE, K.MOMENTUM):
+    if kind in (K.CLOSER, K.WAKES_UP_LATE, K.MOMENTUM, K.HOT_HAND):
         sign = MINUS if activation.value < 0 else "+"
         owner = "RB" if kind is K.MOMENTUM else "QB"
         return f"{sign}{_n(abs(activation.value))} {owner} {name}"

@@ -70,7 +70,7 @@ from src.ui.football_match_kick import (
     KICK_LABEL, KICK_POPUPS, KICK_VARIANT, draw_kick_button, kick_button_rect, kick_ready,
 )
 from src.ui.football_match_perks import (
-    TrayPerk, draw_green_dog_panel, draw_read_keys_panel, has_read_keys,
+    TrayPerk, draw_read_keys_panel, has_read_keys,
 )
 from src.ui.football_match_piles import draw_pile_panel
 from src.ui.football_match_playback import EVENT_DURATION_MS, MatchPlayback
@@ -402,9 +402,7 @@ class FootballMatchScreen(MatchAlertsMixin, MatchOverlaysMixin):
         )
         decision = state.human_decision
         if not blocked and not self.popup.open:
-            if decision is FootballHumanDecision.GREEN_DOG:
-                draw_green_dog_panel(surface, FIELD_RECT, match)
-            elif (
+            if (
                 decision is FootballHumanDecision.DEFENSIVE_SCHEME
                 and has_read_keys(match)
                 and not self.read_keys_hidden
@@ -413,7 +411,6 @@ class FootballMatchScreen(MatchAlertsMixin, MatchOverlaysMixin):
 
         callbacks = StripCallbacks(
             actions.fourth_down, actions.conversion, actions.challenge, actions.challenge_touchdown,
-            actions.green_dog,
         )
         if self.popup.kind in KICK_POPUPS and (blocked or not kick_ready(state)):
             self.close_popups()  # the decision moved on (or a replay started)

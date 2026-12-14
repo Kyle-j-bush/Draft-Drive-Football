@@ -363,6 +363,7 @@ def test_the_ai_never_punts_or_kicks_early_in_overtime() -> None:
         assert not ai.wants_early_field_goal(sim.state)
 
 
+@pytest.mark.slow
 def test_ai_vs_ai_games_through_overtime_always_finish() -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
     from measure_football_balance import _play_out
@@ -391,7 +392,7 @@ def _as_version_10(run: dict) -> dict:
 
 
 def test_version_10_saves_migrate_regulation_unchanged_and_old_overtime_to_a_fresh_one() -> None:
-    assert CURRENT_SCHEMA_VERSION == 13
+    assert CURRENT_SCHEMA_VERSION == 14
     controller = _controller_at_toss(2)
     controller.call_coin_toss(C.CALL_TAILS)
     if controller.state.human_decision is FootballHumanDecision.TOSS_CHOICE:

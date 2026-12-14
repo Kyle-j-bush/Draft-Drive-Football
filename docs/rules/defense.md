@@ -1,16 +1,15 @@
 # Defense: calls, secrecy, rival habits
 
 Code: `football_perk_context.py` (`scheme_keyed_defense`), `football_habits.py`,
-`football_ai_defense.py`, `football_simulator.py` (`reset_defense`,
-`resolve_green_dog`). Spec for habits: [strategy-proposal.md](../strategy-proposal.md) §2.
+`football_ai_defense.py`, `football_simulator.py` (`reset_defense`). Spec for habits: [strategy-proposal.md](../strategy-proposal.md) §2.
 
 ## Calling a defense
 
 * The user chooses one defensive scheme at the start of each defensive drive; it
   stays active for the drive.
-* Two perk exceptions. Read Keys (L4) shows its owner the rival's offensive hand
-  while choosing a scheme. Green Dog (L6) lets its owner swap the active scheme once
-  per game after a rival 3rd/4th-down conversion.
+* One perk exception: Read Keys (L4) shows its owner the rival's offensive hand while
+  choosing a scheme. (Green Dog, which swapped the call after a rival conversion, was
+  removed in plan step 22G; matches saved before it keep their old swap events.)
 * One card exception (plan step 22E): while the rival's Tires call (a Grind call) is in
   force, the human's own energy bars show its real extra drain (and YDS LIVE uses those
   bars, like any lost energy). Nothing else hints at it, and since there is one Grind
@@ -22,8 +21,12 @@ Code: `football_perk_context.py` (`scheme_keyed_defense`), `football_habits.py`,
 The human never sees the AI's call or its family: not on the field, the strip, the
 hand, the Play Log, or in replays.
 
-* Strip: "<RIVAL> SET THEIR DEFENSE" / "THEIR SCHEME IS HIDDEN". An AI Green Dog swap
-  says only that the rival changed its defense.
+* Strip: "<RIVAL> SET THEIR DEFENSE" / "THEIR SCHEME IS HIDDEN". An old save's AI
+  Green Dog swap says only that the rival changed its defense.
+* Card upgrades (plan step 22G): a rival call's Power or No-Tire Upgrade counts only at
+  resolution (and in its own energy). Nothing shows or hints at it: blind estimates
+  (YDS LIVE, every AI offensive choice) never read the call in force or its copy, and
+  the rival's defenders' energy stays hidden ([cards-and-hands.md](cards-and-hands.md)).
 * Hand: no STOPPED tag; the card tooltip ends "Rival call: secret".
 * Perk callouts and Play Log entries whose firing depends on the AI's call are
   hidden, though the perks still work: the AI's call-keyed defensive perks (those
@@ -59,11 +62,11 @@ contributors, same stops) with one effect (`football_card_effects.py`):
 | 3rd down | 3RD & 4TH DOWN | Both players +3 power on 3rd and 4th down | Third-Down Edge / Third-Down Spy / Short-Yardage Front / Third-Down Jump / Third-Down Robber / Third-and-Long Shell |
 
 * Tries are not snaps: neither effect applies on a two-point try. The snap count is
-  the offense's non-reversed snaps of the drive (`perk_history`), so a Green Dog swap
-  or Hard's mid-drive change keeps counting. A stopped play's defense multiplier
+  the offense's non-reversed snaps of the drive (`perk_history`), so Hard's mid-drive
+  change keeps counting. A stopped play's defense multiplier
   (×1.12) applies after the +3.
 * Applied only with the real call: resolution, and the defense's own reasoning (Hard's
-  matchup score, Green Dog). The blind estimate leaves it out, so YDS LIVE and every AI
+  matchup score). The blind estimate leaves it out, so YDS LIVE and every AI
   offensive choice are unchanged by it.
 * Secret: the effect adds no perk activation, so no callout, strip text, Play Log
   line, replay, or tooltip hint shows it; the human never learns whether a rival
@@ -73,8 +76,8 @@ contributors, same stops) with one effect (`football_card_effects.py`):
 ## Medium call cycles (plan step 22E)
 
 Four more calls per family stopped, each a normal call of its family. Counts are the
-rival offense's non-reversed snaps of the drive (`perk_history`, so a Green Dog swap or
-Hard's change keeps counting), rebuilt from events; nothing is saved. Tries count for
+rival offense's non-reversed snaps of the drive (`perk_history`, so Hard's change keeps
+counting), rebuilt from events; nothing is saved. Tries count for
 nothing: they add no count, reset nothing, and get no bonus.
 
 | Effect | Rarity | Tag | Rule | Toss / Option / Inside / Screen / Play-Action / Deep |
@@ -117,5 +120,4 @@ the controller before the human's next choice).
   never as an event of its own.
 
 Nothing about habits or a change is shown to the human: no hints, warnings, or tags;
-YDS LIVE and the scouting line are unchanged. A later tutorial will teach it. Green
-Dog's rule and the AI's Green Dog choice are unchanged.
+YDS LIVE and the scouting line are unchanged. A later tutorial will teach it.

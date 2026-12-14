@@ -32,9 +32,18 @@ class FootballPlayer:
     # Set when the player joined through a shop Transfer; Very Rare Transfers use
     # a transfer-only type, Rare Transfers a drafted specialist type.
     transfer: FootballTransferTier | None = None
+    # Games played for the team this run, counted only for players whose perk grows
+    # with them (Late Bloomer, plan step 22G); their power already includes the growth.
+    games_played: int = 0
 
     def __post_init__(self) -> None:
         _validate_name(self.name, "Player name")
+        if (
+            isinstance(self.games_played, bool)
+            or not isinstance(self.games_played, int)
+            or self.games_played < 0
+        ):
+            raise ValueError("Player games played must be a non-negative integer.")
         if not isinstance(self.position, FootballPosition):
             raise ValueError("Player position must be a FootballPosition.")
         _validate_finite_number(self.power, "Power")
@@ -80,6 +89,8 @@ class FootballPlayer:
             data["player_type_id"] = self.player_type_id
         if self.transfer is not None:
             data["transfer"] = self.transfer.value
+        if self.games_played:
+            data["games_played"] = self.games_played
         return data
 
     @classmethod
@@ -107,6 +118,7 @@ class FootballPlayer:
                 stamina=required(data, "stamina", float, what),
                 player_type_id=type_id,
                 transfer=transfer,
+                games_played=optional(data, "games_played", int, what, 0),
             ),
         )
 

@@ -366,12 +366,12 @@ class FootballShopView(ShopCardPaintMixin):
             self.open_confirm(card.card_id)
             return
         if slot.section is FootballShopSection.PLAYS_SCHEMES:
-            if not card.is_removal:
+            if not card.is_card_pick:
                 self._added = (slot.slot_number, card.card_id, self.clock())
             # Buy the clicked slot: another slot may show the same card.
-            self.purchase(slot.section, slot.slot_number - 1, card.is_removal)
+            self.purchase(slot.section, slot.slot_number - 1, card.is_card_pick)
             return
-        self.purchase(slot.section, card.card_id, card.is_removal)
+        self.purchase(slot.section, card.card_id, card.is_card_pick)
 
     # -- drawing -------------------------------------------------------------------
 
@@ -678,10 +678,12 @@ class FootballShopView(ShopCardPaintMixin):
             return player_upgrade_inspect(card, shop, self._player_art_painter(card))
         if card.coach_upgrade_effect is not None:
             return coach_upgrade_inspect(card, lambda surface, rect, c=card: self._coach_art(surface, rect, c))
-        identity = definition_identity(None if card.is_removal else (card.bonus_card or card.football_card))
+        identity = definition_identity(
+            None if card.is_card_pick else (card.bonus_card or card.football_card), card.card_upgrade,
+        )
         painter = lambda surface, rect, ident=identity: draw_identity_tile(surface, rect, ident)  # noqa: E731
         definition = card.football_card
-        if card.is_removal:
+        if card.is_card_pick:
             return removal_inspect(card, slot.disabled_reason, painter)
         if card.bonus_card is not None:
             return bonus_inspect(card.bonus_card, card.rarity, card.cost, painter)

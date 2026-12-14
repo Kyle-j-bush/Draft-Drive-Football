@@ -23,7 +23,7 @@ from typing import Any
 
 from src.engine.save_data import UnsupportedSave
 
-CURRENT_SCHEMA_VERSION = 13
+CURRENT_SCHEMA_VERSION = 14
 
 Migration = Callable[[dict[str, Any]], dict[str, Any]]
 
@@ -617,12 +617,128 @@ def _migrate_12_to_13(payload: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
+# Plan step 22G replaced two perks on the same type ids; literal so this step
+# never changes.
+_V14_REMOVED_PERKS = frozenset(("mesh_read", "green_dog"))
+_V14_RENAMED_TYPES = {
+    "qb_rb_mesh_reader": ("Mesh Reader", "Hot Hand QB"),
+    "lb_s_green_dog_blitzer": ("Green-Dog Blitzer", "Late Bloomer"),
+}
+_V14_LATE_BLOOMER = "lb_s_green_dog_blitzer"
+
+
+def _v14_activations(container: Any) -> None:
+    activations = container.get("perk_activations") if isinstance(container, dict) else None
+    if isinstance(activations, list):
+        kept = [
+            item for item in activations
+            if not (isinstance(item, list) and item and item[0] in _V14_REMOVED_PERKS)
+        ]
+        if kept:
+            container["perk_activations"] = kept
+        else:
+            del container["perk_activations"]  # saved only while non-empty
+
+
+def _v14_rename(value: Any) -> None:
+    """As ``_v12_rename``, for the two types plan step 22G renamed."""
+    if isinstance(value, list):
+        for item in value:
+            _v14_rename(item)
+        return
+    if not isinstance(value, dict):
+        return
+    renamed = _V14_RENAMED_TYPES.get(value.get("player_type_id"))
+    name = value.get("name")
+    if renamed is not None and isinstance(name, str):
+        old, new = renamed
+        if name == old:
+            value["name"] = new
+        elif name.endswith(f" {old}"):
+            value["name"] = name[: -len(old)] + new
+    for item in value.values():
+        _v14_rename(item)
+
+
+def _v14_count_games(roster: Any, games: int) -> None:
+    """Every Late Bloomer on ``roster`` has played ``games`` games (its power is
+    kept as saved)."""
+    players = roster.get("players") if isinstance(roster, dict) else None
+    if not isinstance(players, list):
+        return
+    for player in players:
+        if isinstance(player, dict) and player.get("player_type_id") == _V14_LATE_BLOOMER:
+            if games > 0:
+                player["games_played"] = games
+            else:
+                player.pop("games_played", None)
+
+
+def _v14_games(run: dict[str, Any]) -> int:
+    """The games the run has played: ``games_played`` counts the regular season
+    only, so add the playoff games already finished (week 11 on; a run waiting
+    to open its next shop has finished the week in ``game_number``)."""
+    games = run.get("games_played")
+    week = run.get("game_number")
+    if not all(isinstance(v, int) and not isinstance(v, bool) for v in (games, week)):
+        return 0
+    finished_week = week if run.get("phase") == "ready_for_next_game" else week - 1
+    return max(0, games) + max(0, finished_week - 10)
+
+
+def _migrate_13_to_14(payload: dict[str, Any]) -> dict[str, Any]:
+    """Hot Hand and Grows Each Week replace Mesh Read and Green Dog; card upgrades
+    (version 14, plan step 22G).
+
+    The two player types keep their ids: players still named after the old
+    default take the new one. Saved match events (the live match and the
+    Challenge snapshot) drop activations of the two removed perks; older Green
+    Dog swap and decline events stay (they still change or keep the call). A
+    match waiting on a Green Dog decision goes on as if the decision was to
+    keep the call: the rival's next play. Each Late Bloomer on the run's roster
+    (and on both teams of a live match) gets a games-played count equal to the
+    games the run has played; its power stays as saved. Card upgrades, a
+    pending upgrade pick, and Late Bloomer counts are new and simply absent
+    from older saves.
+    """
+    run = payload.get("run")
+    if not isinstance(run, dict):
+        return payload
+    simulator = run.get("simulator")
+    if isinstance(simulator, dict):
+        for key in ("state", "challenge_snapshot"):
+            match = simulator.get(key)
+            if not isinstance(match, dict):
+                continue
+            if match.get("awaited_action") == "green_dog_decision":
+                match["awaited_action"] = "offensive_play"
+            events = match.get("match_events")
+            if isinstance(events, list):
+                for event in events:
+                    _v14_activations(event)
+                    if isinstance(event, dict):
+                        _v14_activations(event.get("play_result"))
+    games = _v14_games(run)
+    if games > 0:
+        shop = run.get("shop")
+        if isinstance(shop, dict):
+            _v14_count_games(shop.get("roster"), games)
+        if run.get("phase") == "match" and isinstance(simulator, dict):
+            for key in ("state", "challenge_snapshot"):
+                match = simulator.get(key)
+                if isinstance(match, dict):
+                    _v14_count_games(match.get("team_a"), games)
+                    _v14_count_games(match.get("team_b"), games)
+    _v14_rename(run)
+    return payload
+
+
 # schema_version N -> function returning the payload at N + 1.
 MIGRATIONS: MutableMapping[int, Migration] = {
     1: _migrate_1_to_2, 2: _migrate_2_to_3, 3: _migrate_3_to_4, 4: _migrate_4_to_5,
     5: _migrate_5_to_6, 6: _migrate_6_to_7, 7: _migrate_7_to_8,
     8: _migrate_8_to_9, 9: _migrate_9_to_10, 10: _migrate_10_to_11, 11: _migrate_11_to_12,
-    12: _migrate_12_to_13,
+    12: _migrate_12_to_13, 13: _migrate_13_to_14,
 }
 
 

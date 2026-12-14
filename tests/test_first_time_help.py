@@ -97,10 +97,7 @@ def _drive_to(desktop: DesktopApplication, decision: FootballHumanDecision, limi
         if current is decision:
             desktop.router.draw(_surface())
             return
-        if current is FootballHumanDecision.GREEN_DOG:
-            next(b for b in desktop.run_screen.buttons if b.variant == "strip-primary").action()
-        else:
-            _play_human_decision(desktop)
+        _play_human_decision(desktop)
     raise AssertionError(f"never reached {decision}")
 
 
@@ -435,10 +432,7 @@ def test_tips_never_show_during_a_real_replay(tmp_path: Path) -> None:
             break
         tips.seen.update(TIP_IDS)
         _drive_to(desktop, controller.state.human_decision)
-        if controller.state.human_decision is FootballHumanDecision.GREEN_DOG:
-            next(b for b in desktop.run_screen.buttons if b.variant == "strip-primary").action()
-        else:
-            _play_human_decision(desktop)
+        _play_human_decision(desktop)
     assert checked
 
 

@@ -542,8 +542,6 @@ def test_human_offense_defense_fourth_down_and_ai_progression_complete_a_real_ma
             human_fourth_downs += 1
         elif state.human_decision is FootballHumanDecision.CONVERSION:
             controller.choose_conversion(FootballConversionAction.EXTRA_POINT)
-        elif state.human_decision is FootballHumanDecision.GREEN_DOG:
-            controller.respond_to_green_dog(None)
         elif state.human_decision is FootballHumanDecision.COIN_TOSS:
             controller.call_coin_toss(FootballCoinTossAction.CALL_TAILS)
         elif state.human_decision is FootballHumanDecision.TOSS_CHOICE:

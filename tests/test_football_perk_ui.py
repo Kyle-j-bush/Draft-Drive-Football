@@ -1,4 +1,4 @@
-"""Perks on screen: callouts, Play Log, preview notes, tray and badges, Read Keys, Green Dog."""
+"""Perks on screen: callouts, Play Log, preview notes, tray and badges, Read Keys."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from src.engine.football import FootballDeckState, FootballMatchState
 from src.engine.football_enums import (
     DefensiveSchemeAction,
     FootballAwaitedAction,
-    FootballPerkDecision,
     FootballPlayerPerkKind as K,
     FootballPosition,
     FootballTeamSide,
@@ -21,8 +20,8 @@ from src.engine.football_run_state import FootballHumanDecision
 from src.engine.football_player_catalog import PLAYER_TYPES_BY_PERK, player_from_type
 from src.engine.football_simulator import FootballMatchSimulator
 from src.ui.football_match_replay import snapshot_state
-from src.ui.football_match_outcome import CALLOUT_CYCLE_MS, GREEN_DOG_PROMPT
-from src.ui.football_match_perks import GREEN_DOG_TITLE, READ_KEYS_TITLE
+from src.ui.football_match_outcome import CALLOUT_CYCLE_MS
+from src.ui.football_match_perks import READ_KEYS_TITLE
 from src.ui.football_ui_kit import text_audit
 from src.ui.style import TEXT_14
 from tests.perk_helpers import ScriptedRNG, ensure_in_hand, full_decks, snap
@@ -220,53 +219,6 @@ def test_read_keys_shows_the_rival_hand_toggles_with_r_and_closes_on_the_scheme(
     assert READ_KEYS_TITLE not in _texts(records)
 
 
-def _green_dog(tmp_path: Path):
-    desktop, controller, simulator = _scenario(tmp_path, (K.GREEN_DOG,), (), possession=B)
-    _select(simulator, "rb_run")
-    simulator.state = replace(simulator.state, down=3, yards_to_go=4.0)
-    ensure_in_hand(simulator, B, "deep_pass")
-    snap(simulator, "deep_pass", yards=6.0)
-    assert controller.state.human_decision is FootballHumanDecision.GREEN_DOG
-    return desktop, controller, simulator
-
-
-def test_green_dog_prompt_keeps_with_key_1(tmp_path: Path) -> None:
-    desktop, controller, _simulator = _green_dog(tmp_path)
-    texts = _texts(_show(desktop))
-    assert GREEN_DOG_TITLE in texts and GREEN_DOG_PROMPT in texts
-    assert any(text.startswith("KEEP ") for text in texts)
-    count = len(controller.state.match.match_events)
-    desktop.router.handle_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_1}))
-    events = controller.state.match.match_events
-    assert events[count].action is FootballPerkDecision.GREEN_DOG_DECLINE
-
-
-def test_green_dog_prompt_swaps_with_key_2(tmp_path: Path) -> None:
-    desktop, controller, _simulator = _green_dog(tmp_path)
-    _show(desktop)
-    hand = controller.state.match.team_a_defense_deck.hand
-    count = len(controller.state.match.match_events)
-    desktop.router.handle_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_2}))
-    event = controller.state.match.match_events[count]
-    assert event.action is FootballPerkDecision.GREEN_DOG_SWAP
-    assert event.card_copy_id == hand[0].copy_id
-
-
-def test_green_dog_panel_waits_for_the_replay(tmp_path: Path) -> None:
-    desktop, controller, _simulator = _green_dog(tmp_path)
-    desktop.run_screen.state = controller.state
-    screen = desktop.run_screen.match_screen
-    screen.playback.reset()
-    desktop.router.draw(_surface())
-    events = controller.state.match.match_events
-    screen.playback.debug_show(len(events) - 2, screen.clock())
-    screen.playback.target = len(events)
-    with text_audit() as records:
-        desktop.router.draw(_surface())
-    assert screen.playback.blocking()
-    assert GREEN_DOG_TITLE not in _texts(records) and GREEN_DOG_PROMPT not in _texts(records)
-
-
 def test_replay_snapshots_show_each_events_callouts_and_the_final_hands(tmp_path: Path) -> None:
     desktop, controller, simulator = _scenario(tmp_path, (K.MOTION_JUMP,), (K.EDGE_SET,))
     _select(simulator, "rb_run")
@@ -381,6 +333,7 @@ def test_depth_chart_fronts_show_every_perk_name_in_full_with_each_status(tmp_pa
     shop = desktop.football_controller._shop
     screen = desktop.run_screen.match_screen
     screen.open_depth_chart()
+    from src.engine.football_player_catalog import grows_each_game
     from src.ui.football_player_perks import limit_label
 
     # Every tagged perk gets the forced status (really only limited perks and
@@ -394,9 +347,12 @@ def test_depth_chart_fronts_show_every_perk_name_in_full_with_each_status(tmp_pa
                 desktop.router.draw(_surface())
             _assert_text_fits(records)
             _assert_full_perk_names(records, roster)
-            tagged = [p for p in roster.players.values()
-                      if limit_label(PLAYER_TYPES_BY_PERK_ID[p.player_type_id].perk)]
+            # A Late Bloomer (22G) shows how much it grew ("GREW +0") instead.
+            growers = [p for p in roster.players.values() if grows_each_game(p)]
+            tagged = [p for p in roster.players.values() if p not in growers
+                      and limit_label(PLAYER_TYPES_BY_PERK_ID[p.player_type_id].perk)]
             assert sum(text.endswith(f" {status}") for text in _texts(records)) == len(tagged)
+            assert sum(text.endswith(" GREW +0") for text in _texts(records)) == len(growers)
 
 
 def test_perk_heading_shrinks_then_stacks_without_shortening_the_name() -> None:

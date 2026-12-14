@@ -31,7 +31,6 @@ from src.engine.football_enums import (
     FootballConversionAction,
     FootballFourthDownAction,
     FootballMatchStatus,
-    FootballPerkDecision,
     FootballPosition,
     FootballTeamSide,
     OffensivePlayAction,
@@ -1739,18 +1738,6 @@ def test_match_controls_follow_decisions_ai_advances_and_game_finishes(
             else:
                 expected = FootballConversionAction.EXTRA_POINT
                 strip["EXTRA POINT"].action()
-        elif state.human_decision is FootballHumanDecision.GREEN_DOG:
-            # Keep is the first strip button; every hand scheme is also selectable.
-            deck = state.match.team_a_defense_deck
-            assert list(strip)[0].startswith("KEEP ")
-            assert len(hand_buttons) == len(deck.hand)
-            if hand_buttons:
-                expected_copy_id = deck.hand[0].copy_id
-                expected = FootballPerkDecision.GREEN_DOG_SWAP
-                hand_buttons[0].action()
-            else:
-                expected = FootballPerkDecision.GREEN_DOG_DECLINE
-                list(strip.values())[0].action()
         else:
             pytest.fail(f"Unexpected match decision: {state.human_decision}")
 

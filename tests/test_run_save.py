@@ -271,18 +271,18 @@ def _continues_identically(controller: FootballGameController, seed: int, steps:
 
 
 def _perk_state_reached(controller: FootballGameController) -> str | None:
-    """'charge' when a rest-of-drive effect is armed or Momentum has grown; 'green dog'
-    mid-prompt."""
-    from src.engine.football_enums import FootballPlayerPerkKind as K
+    """'charge' when a rest-of-drive effect is armed or Momentum has grown; 'hot hand'
+    once Hot Hand has grown (both rebuilt from events, never saved)."""
+    from src.engine.football_enums import FootballPlayerPerkKind as K, FootballPosition
     from src.engine.football_perk_context import RB_FAMILIES, perk_history, team_perks
 
-    if controller.state.human_decision is FootballHumanDecision.GREEN_DOG:
-        return "green dog"
     match = controller.state.match
     if not _match(controller) or match is None:
         return None
     history = perk_history(match)
     for side in (match.possession,):
+        if K.HOT_HAND in team_perks(match, side) and history.touchdowns(side, FootballPosition.QB):
+            return "hot hand"
         if (
             K.MOMENTUM in team_perks(match, side) and history.first_downs(side, RB_FAMILIES)
         ) or history.used(K.SCREEN_WALL, side, "drive") or history.used(
@@ -293,7 +293,7 @@ def _perk_state_reached(controller: FootballGameController) -> str | None:
 
 
 @pytest.mark.slow
-def test_runs_with_perks_continue_identically_after_a_charge_and_mid_green_dog() -> None:
+def test_runs_with_perks_continue_identically_after_a_charge_and_a_hot_hand() -> None:
     found: set[str] = set()
     for seed in seeds_first((0, 7), 60):
         controller = new_controller(seed)
@@ -304,9 +304,9 @@ def test_runs_with_perks_continue_identically_after_a_charge_and_mid_green_dog()
                 found.add(reached)
                 _continues_identically(controller, seed)
                 break
-        if found == {"charge", "green dog"}:
+        if found == {"charge", "hot hand"}:
             break
-    assert found == {"charge", "green dog"}
+    assert found == {"charge", "hot hand"}
 
 
 @pytest.mark.slow
@@ -797,7 +797,7 @@ def test_unknown_ids_and_bad_shapes_raise_unsupported_save(path, value, fragment
 def test_canonical_checksum_ignores_formatting() -> None:
     payload = {"b": [1, 2], "a": {"z": 1.5, "y": "é"}}
     assert canonical_json(payload) == '{"a":{"y":"é","z":1.5},"b":[1,2]}'.encode()
-    assert migrations.CURRENT_SCHEMA_VERSION == 13
+    assert migrations.CURRENT_SCHEMA_VERSION == 14
 
 
 def test_persistence_package_does_not_import_pygame() -> None:
@@ -974,8 +974,8 @@ def test_saves_from_before_partners_were_removed_load_and_continue(name: str) ->
         old = json.load(handle)
     assert "partner" not in json.dumps(old).lower()
     assert "Route Technician" in json.dumps(old)
+    text = json.dumps(migrate_payload({"run": copy.deepcopy(old)}, 11, to_version=12)["run"])
     data = migrate_payload({"run": copy.deepcopy(old)}, 11)["run"]
-    text = json.dumps(data)
     assert "Route Technician" not in text and "Decoy Receiver" in text
     assert "Vertical Architect" not in text and "A-Gap Plug" not in text
     assert json.dumps(old).replace("Route Technician", "Decoy Receiver").replace(
@@ -1047,7 +1047,7 @@ def test_version_12_saves_drop_the_two_removed_coach_upgrades(name: str, tmp_pat
     with pytest.raises(UnsupportedSave):
         FootballGameController.from_save_data(copy.deepcopy(old))
 
-    data = migrate_payload({"run": copy.deepcopy(old)}, 12)["run"]
+    data = migrate_payload({"run": copy.deepcopy(old)}, 12, to_version=13)["run"]
     assert all(upgrade_id not in json.dumps(data) for upgrade_id in removed)
     assert data["shop"]["offers"]["coach_upgrades"][:2] == [None, None]
     # Nothing else changed.
@@ -1068,11 +1068,100 @@ def test_version_12_saves_drop_the_two_removed_coach_upgrades(name: str, tmp_pat
     result = _store(tmp_path).load()
     assert result.status is LoadStatus.OK
     controller = result.controller
-    assert controller.to_save_data() == data
+    assert controller.to_save_data() == migrate_payload({"run": copy.deepcopy(data)}, 13)["run"]
     expected = FootballRunPhase.MATCH if name.endswith("match") else FootballRunPhase.PRE_MATCH_SHOP
     assert controller.state.phase is expected
     slots = controller.state.shop.section(FootballShopSection.COACH_UPGRADES).slots
     assert slots[0].card is None and slots[1].card is None
+    before = controller.to_save_data()
+    rng = random.Random(4)
+    for _ in range(80):
+        if not step(controller, rng):
+            break
+    assert controller.to_save_data() != before  # it played on
+    _round_trip(controller)
+
+
+def _pre_22g(name: str) -> dict:
+    import gzip
+
+    path = Path(__file__).parent / "fixtures" / f"pre_22g_{name}_payload.json.gz"
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def _players_of(value, type_id: str) -> list[dict]:
+    """Every saved player dict of ``type_id`` anywhere in ``value``."""
+    found = []
+    if isinstance(value, dict):
+        if value.get("player_type_id") == type_id:
+            found.append(value)
+        for item in value.values():
+            found += _players_of(item, type_id)
+    elif isinstance(value, list):
+        for item in value:
+            found += _players_of(item, type_id)
+    return found
+
+
+@pytest.mark.parametrize("name", ("shop", "match"))
+def test_version_13_saves_meet_hot_hand_and_late_bloomer(name: str, tmp_path: Path) -> None:
+    """Real version 13 payloads (written by the build before plan step 22G) carry a
+    Mesh Reader and a Green-Dog Blitzer, Mesh Read and Green Dog activations, and
+    (the match one) a pending Green Dog decision. The 13 -> 14 step renames the
+    default-named players, drops the old activations, counts each Late Bloomer's
+    games, and the run loads, round-trips, and plays on."""
+    from src.engine.football_enums import FootballPlayerPerkKind as K, FootballPosition, FootballTeamSide
+    from src.engine.football_perk_context import team_perks
+    from src.engine.football_player_catalog import player_growth
+
+    old = _pre_22g(name)
+    text = json.dumps(old)
+    for marker in ('"mesh_read"', '"green_dog"', "Mesh Reader", "Green-Dog Blitzer"):
+        assert marker in text, marker
+    with pytest.raises(UnsupportedSave):
+        FootballGameController.from_save_data(copy.deepcopy(old))
+
+    data = migrate_payload({"run": copy.deepcopy(old)}, 13)["run"]
+    new_text = json.dumps(data)
+    for marker in ('"mesh_read"', '"green_dog"', "Mesh Reader", "Green-Dog Blitzer",
+                   "green_dog_decision"):
+        assert marker not in new_text, marker
+    assert "green_dog_swap" in new_text  # older swap events stay (they change the call)
+    for player in _players_of(data, "qb_rb_mesh_reader"):
+        assert player["name"].endswith("Hot Hand QB")
+    rival_names = [p["name"] for p in _players_of(data["simulator"]["state"]["team_b"],
+                                                  "lb_s_green_dog_blitzer")]
+    assert rival_names and all(n.endswith(" Late Bloomer") and n != "Late Bloomer" for n in rival_names)
+    games = old["games_played"]
+    bloomer = next(p for p in data["shop"]["roster"]["players"]
+                   if p["player_type_id"] == "lb_s_green_dog_blitzer")
+    old_bloomer = next(p for p in old["shop"]["roster"]["players"]
+                       if p["player_type_id"] == "lb_s_green_dog_blitzer")
+    assert bloomer.get("games_played", 0) == games and bloomer["power"] == old_bloomer["power"]
+    # Old decks have no card upgrades: every copy is still [copy id, card id].
+    for deck in ("offensive_deck", "defensive_deck"):
+        assert all(len(entry) == 2 for entry in data["shop"][deck])
+
+    # Through the real store, as the desktop loads it.
+    _write_envelope(tmp_path / RUN_FILE_NAME, {"run": old}, 13)
+    result = _store(tmp_path).load()
+    assert result.status is LoadStatus.OK
+    controller = result.controller
+    roster = controller.state.shop.roster
+    assert roster.players[FootballPosition.QB].name == "Hot Hand QB"
+    late = roster.players[FootballPosition.LINEBACKERS]
+    assert late.name == "Late Bloomer" and player_growth(late) == games
+    if name == "match":
+        match = controller.state.match
+        assert K.HOT_HAND in team_perks(match, FootballTeamSide.TEAM_A)
+        # The pending Green Dog decision became the rival's next play: the run
+        # played on to the human's next choice.
+        assert controller.state.human_decision is not None
+        assert controller.to_save_data() != data
+    else:
+        assert controller.to_save_data() == data
+    _round_trip(controller)
     before = controller.to_save_data()
     rng = random.Random(4)
     for _ in range(80):

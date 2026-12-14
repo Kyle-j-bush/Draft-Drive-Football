@@ -58,7 +58,6 @@ class FootballAwaitedAction(str, Enum):
     DEFENSIVE_SCHEME = "defensive_scheme"
     FOURTH_DOWN_DECISION = "fourth_down_decision"
     CONVERSION = "conversion"
-    GREEN_DOG_DECISION = "green_dog_decision"
     # The coin toss (plan step 15): Team A (the human) calls it, then the winner
     # chooses. Before the opening kickoff and again before overtime.
     COIN_TOSS = "coin_toss"
@@ -97,7 +96,9 @@ COIN_SIDES = ("heads", "tails")
 
 
 class FootballPerkDecision(str, Enum):
-    """The defense's answer to a Green Dog offer (perk L6)."""
+    """The defense's answer to a Green Dog offer (perk L6, removed in plan step
+    22G). Kept only so older saved match events still load and replay; nothing
+    records a new one."""
 
     GREEN_DOG_SWAP = "green_dog_swap"
     GREEN_DOG_DECLINE = "green_dog_decline"
@@ -106,7 +107,7 @@ class FootballPerkDecision(str, Enum):
 class FootballPlayerPerkKind(str, Enum):
     """One specialist player perk; each specialist player type owns exactly one."""
 
-    MESH_READ = "mesh_read"
+    HOT_HAND = "hot_hand"
     OPTION_LEDGER = "option_ledger"
     HURRY_UP_CAPTAIN = "hurry_up_captain"
     WAKES_UP_LATE = "wakes_up_late"
@@ -141,7 +142,7 @@ class FootballPlayerPerkKind(str, Enum):
     HOLD_THE_LINE = "hold_the_line"
     READ_KEYS = "read_keys"
     SHORT_FIELD = "short_field"
-    GREEN_DOG = "green_dog"
+    GROWS_EACH_WEEK = "grows_each_week"
     KEEP_IT_INBOUNDS = "keep_it_inbounds"
     SIDELINE_HELP = "sideline_help"
     NICKEL_LOCK = "nickel_lock"
@@ -163,6 +164,14 @@ class FootballPlayerPerkKind(str, Enum):
     FILM_STUDY = "film_study"
     HOUSE_CALL = "house_call"
     ANGLE_TACKLE = "angle_tackle"
+
+
+class FootballCardUpgrade(str, Enum):
+    """A permanent upgrade bought for one owned play or defense-call copy (plan
+    step 22G). A copy can hold each once, in this order."""
+
+    POWER = "power"  # both of the card's players +3 power when it is played / in force
+    NO_TIRE = "no_tire"  # its players lose no bars when it is played / in force
 
 
 class FootballTransferTier(str, Enum):

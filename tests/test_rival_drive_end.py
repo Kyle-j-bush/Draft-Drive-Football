@@ -254,11 +254,7 @@ def _reach_drive_box(desktop, now):
         if playback.blocking():
             screen.match_screen.playback.skip()
             continue
-        if controller.state.human_decision is FootballHumanDecision.GREEN_DOG:
-            controller.respond_to_green_dog(None)
-            screen.state = controller.state
-        else:
-            _play_human_decision(desktop)
+        _play_human_decision(desktop)
         if controller.state.match is None:
             break
     pytest.fail("No rival drive ended in the seeded match.")
@@ -402,7 +398,7 @@ def test_a_real_halftime_turnover_box_never_offers_the_ball() -> None:
     from src.engine.football_ai_settings import FootballAIDifficulty
 
     checked = 0
-    for seed in (10, 32):  # seeds known to end a half on a rival turnover
+    for seed in (32, 47):  # seeds known to end a half on a rival turnover
         state, _ = _full_game(seed, FootballAIDifficulty.STANDARD)
         events = state.match_events
         for index in range(1, len(events) - 1):

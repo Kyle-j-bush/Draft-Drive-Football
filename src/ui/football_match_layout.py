@@ -51,7 +51,6 @@ class MatchActions:
     challenge_touchdown: Callable[[], None]
     return_to_menu: Callable[[], None]
     quit_run: Callable[[], None]
-    green_dog: Callable[[str | None], None] = lambda _copy_id: None
     early_kick: Callable[[FootballFourthDownAction], None] = lambda _action: None
     coin_toss: Callable[[FootballCoinTossAction], None] = lambda _call: None
     toss_choice: Callable[[FootballCoinTossAction], None] = lambda _choice: None

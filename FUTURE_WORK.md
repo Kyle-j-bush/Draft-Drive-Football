@@ -94,7 +94,7 @@ a 10-week run plus 3 playoff rounds) are settled in each step's questions.
     the real-window screenshots is shown by keyboard focus. The outcome
     strip keeps its detail line, callout pill, and prompt whole with the
     longest team names, the Green Dog strip with its three buttons included
-    (pictures 12-16 in step21/).
+    (pictures 12-16 in step21/; Green Dog was removed in step 22G).
 22. [x] Reskin 5: everything else (done 2026-12-11): the main menu (the old
     main-menu redesign step), settings, How to Play, results, the playoff
     bracket, and the champion screen. The menu draws a cached pixel-art night
@@ -199,10 +199,19 @@ tests, and a real-window check. Values are first guesses; step 23 tunes them.
     75%, +1 up to +5, 6 copies) and the rivals' first-guess worths
     (`HALFTIME_TRAIL_CHANCE`, `FOURTH_DOWN_PLAYS_PER_GAME`, `FLOOR_DRIVE_SNAPS`,
     `RIVAL_RUN_SHARE`).
-22G. [ ] Run-long perks and card upgrades (large; last, after 22C and 22D).
-    The better-with-every-touchdown and grows-each-week perks, plus the
-    power and no-tire card upgrades sold in Plays & Schemes. Saved, so a
-    schema bump and migration.
+22G. [x] Run-long perks and card upgrades (large). Done 2026-12-13: Hot Hand
+    (Hot Hand QB, replacing Mesh Read; +2 QB power per TD he was in on, for
+    that game only) and Grows Each Week (Late Bloomer, replacing Green Dog;
+    +1 power after every game played, saved), plus Power Upgrade (Rare, 3 AP)
+    and No-Tire Upgrade (Very Rare, 4 AP), one item each for any play or call
+    copy, sold in Plays & Schemes and picked in the Playbook. Rules in
+    [docs/rules/perks.md](docs/rules/perks.md),
+    [docs/rules/cards-and-hands.md](docs/rules/cards-and-hands.md),
+    [docs/rules/energy.md](docs/rules/energy.md), and
+    [docs/rules/shop.md](docs/rules/shop.md); save format 14. Left over for
+    step 23: the values (+2 a TD, +1 a game, Late Bloomer's −6 start, +3,
+    4% / 2%, 3 / 4 AP) and the rivals' first guesses (Hot Hand's
+    `PERK_POWER` 1.5, `NO_TIRE_POWER_EQUIVALENT` 1.5).
 22D and 22F depend on nothing else and could run in parallel sessions.
 
 23. [ ] Difficulty retune and playtests (the old step 7 items). Re-measure
@@ -260,9 +269,16 @@ tests, and a real-window check. Values are first guesses; step 23 tunes them.
   Front (D1). Revisit after human playtesting; values are unchanged.
 - [ ] Playtest the end-of-drive hand reset with Draw bonus cards, Hold the
   Front, Outlet Repeat, and Fit & Shed, whose extra cards now last one drive.
-- [ ] Decide whether the AI should read Read Keys during a Green Dog swap too
-  (the human's Green Dog panel already shows the revealed hand) and whether the
-  Easy AI should keep using the estimate rule for Green Dog.
+- [ ] One card per play type (not to build yet; the user's plan, 2026-12-13):
+  replace each family's Common variants with a single card per play type (for
+  example one "Play Action Pass" the player buys again and again), so copies
+  differ only by their card upgrades. It would touch the play and call catalogs
+  (`football_decks.py`) and the shop's Common pool, the starting decks
+  (`starting_offensive_deck` / `starting_defensive_deck`), saved card IDs in
+  decks, offers, purchases, and match events (a format bump mapping old Common
+  IDs to the one card, keeping copy IDs and their upgrades), the 22D/22E cycle
+  cards (which today are named variants of a family), the AI's per-card-id
+  values (`_TeamValues.play_value`), and the Playbook's grouping.
 - [ ] Revisit shop upgrade balance (stat upgrade sizes and costs) in Project
   plan step 23. The AI offsets were retuned with AI shopping (see Planned
   features).

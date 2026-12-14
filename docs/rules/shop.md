@@ -19,8 +19,16 @@ Code: `football_shop.py`, `football_shop_models.py`, `football_shop_catalog.py`,
 * Remove One Card is a Rare-labelled service, not a deck card. It is once per visit:
   after it is used, Next Day rerolls and slot unlocks do not offer it again until the
   next visit. A purchase opens the Playbook for exact-copy selection or cancellation.
-* The Depth Chart and Playbook reviews are read-only except for that pending-removal
-  flow. Keep them tied to the current run's roster, coach assignment, upgrades, and
+* Card upgrades (plan step 22G): Power Upgrade (Rare, 3 AP) and No-Tire Upgrade (Very
+  Rare, 4 AP) are services like Remove One Card. Buying one opens the Playbook in
+  UPGRADE MODE to pick one owned play or defense call copy (never a bonus or energy
+  card, never a copy that already has it) or cancel (Esc or CANCEL SELECTION); AP is
+  spent only on the pick. Each is offered at most once per visit (not in two slots, and
+  not again after it was bought that visit) and only while some copy can take it. The
+  pending pick is saved like a pending removal (`pending_removal`, the field now holds
+  either), and blocks the same things. Effects: [cards-and-hands.md](cards-and-hands.md).
+* The Depth Chart and Playbook reviews are read-only except for those pending-pick
+  flows. Keep them tied to the current run's roster, coach assignment, upgrades, and
   owned deck copies.
 * Pending (next-match) player upgrades clear only when a match result is recorded, not
   on a Bye Week.
@@ -54,9 +62,9 @@ Code: `football_shop.py`, `football_shop_models.py`, `football_shop_catalog.py`,
   | Uncommon cycle plays and calls (22D and 22E share it) | 16 |
   | Uncommon bonus and energy cards | 24 |
   | Rare cycle plays and calls (shared) | 8 |
-  | Rare bonus and energy cards (Remove One Card's 4 included) | 12 |
+  | Rare bonus and energy cards (Remove One Card's 4 and Power Upgrade's 4 included) | 12 |
   | Very Rare cycle calls (22E's tires-the-rival calls) | 3 |
-  | Very Rare bonus and energy cards | 6 |
+  | Very Rare bonus and energy cards (No-Tire Upgrade's 2 included) | 6 |
 
   So bonus and energy cards keep their old odds. `PLAY_SCHEME_RARITY_WEIGHTS` is the
   per-rarity sum (31/40/20/9).
@@ -64,9 +72,16 @@ Code: `football_shop.py`, `football_shop_models.py`, `football_shop_catalog.py`,
   first rolls it at `REMOVE_ONE_CARD_CHANCE` (4%, its old share as one of three Rare
   cards), and those 4 points come out of the Rare bonus and energy group, so with everything unlocked
   the odds are as before.
+* The card upgrades follow the lock: Power Upgrade once Rare unlocks (week 5), No-Tire
+  once Very Rare does (week 7). One pre-roll per slot covers every service that can be
+  offered: Remove One Card 4%, then Power Upgrade 4% (`CARD_UPGRADE_CHANCES`), then
+  No-Tire 2%, each taking exactly its share of 100, out of its own rarity's bonus and
+  energy group (Rare 12 = Remove One Card 4 + Power Upgrade 4 + 4 others; Very Rare 6 =
+  No-Tire 2 + 4 others). Everything else is unchanged.
 * Rivals' simulated shops use the same `FootballShop` and schedule.
-* Offers already rolled in a saved visit stay as saved. Nothing new is saved (no format
-  bump; `rival_builder` stays 1, and a match in progress keeps its rival).
+* Offers already rolled in a saved visit stay as saved. Nothing new is saved for the
+  odds (`rival_builder` stays 1, and a match in progress keeps its rival); card upgrades
+  themselves are saved on their copies (format 14, [saves.md](saves.md)).
 
 The unlock popup (`football_shop_unlock.py`): when the human opens the shop before week
 3, 5, or 7, "UNCOMMON CARDS UNLOCKED", "RARE CARDS UNLOCKED", or "VERY RARE CARDS

@@ -1,11 +1,10 @@
-"""Match-screen perk pieces: the ready/used tray, Read Keys, and the Green Dog panel.
+"""Match-screen perk pieces: the ready/used tray and the Read Keys panel.
 
 Everything reads the match state and the pure perk history; nothing here changes
 rules. The tray shows one chip per perk the human's roster carries (limited ones
-with a READY / USED dot, Momentum with its bonus so far), a hover tooltip, and a
-click popup with the full rules. The Read Keys panel shows the rival's offensive hand while the
-human picks a scheme; the Green Dog panel shows the active scheme and the hand
-schemes it may be swapped for (the decision buttons live in the outcome strip).
+with a READY / USED dot, Momentum and Hot Hand with their bonus so far), a hover
+tooltip, and a click popup with the full rules. The Read Keys panel shows the
+rival's offensive hand while the human picks a scheme.
 """
 
 from __future__ import annotations
@@ -42,10 +41,6 @@ from src.ui.style import (
 )
 from src.engine.football import FootballMatchState
 from src.engine.football_enums import FootballPlayerPerkKind, FootballPosition, FootballTeamSide
-from src.engine.football_decks import (
-    BONUS_CARD_CATALOG,
-    OFFENSIVE_PLAY_CATALOG,
-)
 from src.engine.football_perk_context import RB_FAMILIES, opponent, perk_history, team_perks
 from src.engine.football_player_catalog import FootballPerkLimit, FootballPlayerPerk
 from src.ui.football_card_faces import card_identity, draw_mini_face
@@ -55,7 +50,6 @@ from src.ui.text import fit_text
 
 READY, USED = "READY", "USED"
 READ_KEYS_TITLE = "READ KEYS"
-GREEN_DOG_TITLE = "GREEN DOG"
 STATUS_COLORS = {READY: MATCH_GOOD, USED: MATCH_MUTED}
 _SCOPES = {FootballPerkLimit.DRIVE: "drive", FootballPerkLimit.HALF: "half", FootballPerkLimit.GAME: "game"}
 
@@ -92,8 +86,33 @@ def momentum_bonus(match: FootballMatchState, side: FootballTeamSide) -> float |
     return min(perk.value("cap"), perk.value("power") * count)
 
 
+def hot_hand_bonus(match: FootballMatchState, side: FootballTeamSide) -> float | None:
+    """The power Hot Hand gives the team's QB right now (None without Hot Hand):
+    +2 per touchdown this game on a play the QB was in on, with no cap."""
+    entry = team_perks(match, side).get(FootballPlayerPerkKind.HOT_HAND)
+    if entry is None:
+        return None
+    perk = entry[1]
+    return perk.value("power") * perk_history(match).touchdowns(side, FootballPosition.QB)
+
+
+# The perks that grow during a game and show their bonus so far ('QB +4').
+_GROWING = {
+    FootballPlayerPerkKind.MOMENTUM: momentum_bonus,
+    FootballPlayerPerkKind.HOT_HAND: hot_hand_bonus,
+}
+
+
+def growing_bonus(
+    match: FootballMatchState, side: FootballTeamSide, kind: FootballPlayerPerkKind,
+) -> float | None:
+    """Momentum's or Hot Hand's power so far this game; None for other perks."""
+    bonus = _GROWING.get(kind)
+    return bonus(match, side) if bonus is not None else None
+
+
 def bonus_status(bonus: float) -> str:
-    """'NOW +3': Momentum's bonus so far, for tooltips and card backs."""
+    """'NOW +3': Momentum's or Hot Hand's bonus so far, for tooltips and card backs."""
     from src.ui.football_player_perks import momentum_bonus_text
 
     return f"NOW {momentum_bonus_text(bonus)}"
@@ -101,11 +120,11 @@ def bonus_status(bonus: float) -> str:
 
 def perk_status_for(match: FootballMatchState | None, side: FootballTeamSide,
                     kind: FootballPlayerPerkKind) -> str | None:
-    """READY / USED for a limited perk, 'NOW +3' for Momentum, else None."""
+    """READY / USED for a limited perk, 'NOW +3' for Momentum and Hot Hand, else None."""
     if match is None:
         return None
-    if kind is FootballPlayerPerkKind.MOMENTUM:
-        bonus = momentum_bonus(match, side)
+    if kind in _GROWING:
+        bonus = growing_bonus(match, side, kind)
         return None if bonus is None else bonus_status(bonus)
     return next(
         (item.status for item in limited_perk_statuses(match, side) if item.perk.kind is kind), None
@@ -132,11 +151,11 @@ class TrayPerk:
     perk: FootballPlayerPerk
     status: str | None  # READY or USED; None for always-on perks
     transfer: bool = False  # the perk's player joined through a shop Transfer
-    bonus: float | None = None  # Momentum's power so far this game
+    bonus: float | None = None  # Momentum's or Hot Hand's power so far this game
 
     @property
     def chip_text(self) -> str:
-        """'RB', or 'RB +3' for Momentum once it has grown."""
+        """'RB', or 'RB +3' for Momentum ('QB +4' for Hot Hand) once it has grown."""
         from src.ui.football_player_perks import momentum_bonus_text
 
         code = POSITION_SHORT[self.position]
@@ -152,11 +171,10 @@ def tray_perks(match: FootballMatchState, side: FootballTeamSide = FootballTeamS
     limited = {item.perk.kind: item.status for item in limited_perk_statuses(match, side)}
     order = list(FootballPosition)
     roster = match.team_a if side is FootballTeamSide.TEAM_A else match.team_b
-    bonus = momentum_bonus(match, side)
     return [
         TrayPerk(
             position, perk, limited.get(kind), roster.players[position].transfer is not None,
-            bonus if kind is FootballPlayerPerkKind.MOMENTUM else None,
+            growing_bonus(match, side, kind),
         )
         for kind, (position, perk) in sorted(
             team_perks(match, side).items(), key=lambda item: order.index(item[1][0])
@@ -240,7 +258,7 @@ def tray_tooltip_lines(item: TrayPerk) -> tuple[str, str, str]:
 
 
 def _status_color(item: TrayPerk):
-    """Green for a ready perk, gold for a grown Momentum, else muted."""
+    """Green for a ready perk, gold for a grown Momentum or Hot Hand, else muted."""
     if item.status == READY:
         return MATCH_GOOD
     return MATCH_GOLD if item.bonus else MATCH_MUTED
@@ -374,45 +392,4 @@ def draw_read_keys_panel(surface: pygame.Surface, field: pygame.Rect, match: Foo
         _mini_card(surface, pygame.Rect(x, content.top + 6, card_width, content.height - 8),
                    card_id, offensive=True)
         x += card_width + gap
-    return rect
-
-
-def draw_green_dog_panel(surface: pygame.Surface, field: pygame.Rect, match: FootballMatchState) -> pygame.Rect:
-    """The active scheme and the hand schemes that may replace it for the rest of the drive."""
-    active = match.current_drive_defensive_scheme
-    deck = match.team_a_defense_deck
-    hand = tuple(card.card_id for card in deck.hand) if deck is not None else ()
-    read = read_keys_cards(match) if has_read_keys(match) else ()
-    card_width, gap = 108, 12
-    count = 1 + len(hand)
-    subtitle = "Rival converted · keep or swap for the rest of the drive"
-    width = min(field.width - 40, max(520, _overlay_width(GREEN_DOG_TITLE, subtitle),
-                                      count * (card_width + gap) + 60))
-    rect = pygame.Rect(0, 0, width, min(field.height - 16, 250))
-    rect.center = field.center
-    content = _overlay_panel(surface, rect, GREEN_DOG_TITLE, subtitle)
-    footer = 22 if read else 0
-    cards_box = pygame.Rect(content.left, content.top + 12, content.width, content.height - 14 - footer)
-    card_width = min(card_width, (cards_box.width - gap * count - 30) // count)
-    total = count * card_width + gap * (count - 1) + 30
-    x = cards_box.centerx - total // 2
-    if active is not None:
-        _mini_card(surface, pygame.Rect(x, cards_box.top, card_width, cards_box.height), active.value,
-                   offensive=False, caption="ACTIVE", highlight=True)
-    x += card_width + gap
-    arrow = blit_text(surface, plain_font(TEXT_13), "OR", MATCH_GOLD, cards_box,
-                      center=(x + 9, cards_box.centery))
-    x = arrow.right + gap
-    for card_id in hand:
-        _mini_card(surface, pygame.Rect(x, cards_box.top, card_width, cards_box.height), card_id,
-                   offensive=False, caption="SWAP IN")
-        x += card_width + gap
-    if read:
-        names = ", ".join(
-            OFFENSIVE_PLAY_CATALOG[card_id].name if card_id in OFFENSIVE_PLAY_CATALOG
-            else BONUS_CARD_CATALOG[card_id].name for card_id in read
-        )
-        font = plain_font(TEXT_11)
-        blit_text(surface, *fitted(font, f"READ KEYS · RIVAL HAND: {names.upper()}", content.width),
-                  MATCH_TEXT, content, midbottom=(content.centerx, content.bottom))
     return rect

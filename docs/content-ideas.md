@@ -92,10 +92,14 @@ plays, the secret-defense rule for calls, stable card IDs, and tests.
   so plays they are in gain less. Nothing to do with partners.
 
 ### Hard
-- [ ] **Better with every touchdown.** +1 power each time a play they contribute to
-  scores, for the whole run (saved with the roster).
-- [ ] **Grows each week played.** +1 power after every game they play this run, no cap;
+- [x] **Better with every touchdown.** +1 power each time a play they contribute to
+  scores, for the whole run (saved with the roster). Built in 22G as Hot Hand on the
+  Hot Hand QB (replacing Mesh Read), changed to one game only: +2 QB power for the rest
+  of that game per TD the QB was in on, no cap, rebuilt from the events and never saved.
+- [x] **Grows each week played.** +1 power after every game they play this run, no cap;
   they start with lower power than others at their position (saved with the roster).
+  Built in 22G as Grows Each Week on the Late Bloomer (LB, replacing Green Dog), 6 below
+  the other LB specialists.
 
 ## Coach upgrades (replace flat or hard-to-read ones; values and rarity to tune)
 
@@ -120,11 +124,13 @@ so with the two extra twins there are 23.
 ## Shop: card upgrades (last until the run ends)
 
 ### Hard
-- [ ] **Power upgrade** (Rare; one offensive and one defensive version). Permanently adds
+- [x] **Power upgrade** (Rare; one offensive and one defensive version). Permanently adds
   power to one chosen owned play or defense call (special cards included, never a bonus
-  card).
-- [ ] **No-tire upgrade** (Very Rare; one offensive and one defensive version). One chosen
-  owned play or defense call no longer tires its players.
+  card). Built in 22G as one item, Power Upgrade (Rare, 3 AP), that targets any play or
+  call copy: both its players +3 power.
+- [x] **No-tire upgrade** (Very Rare; one offensive and one defensive version). One chosen
+  owned play or defense call no longer tires its players. Built in 22G as one item,
+  No-Tire Upgrade (Very Rare, 4 AP), that targets any play or call copy.
 
 ## Partners: removed first (decided 2026-12-12)
 
@@ -173,7 +179,7 @@ for calls, tests, and a real-window check. Values are first guesses; step 23 tun
 | 22D | Easy card cycles: later downs, two-minute, red-zone, comeback plays; strong early in the drive and 3rd-down calls (36 cards) | Large, repetitive | - |
 | 22E | Medium card cycles: grows each time you run it; punishes repeats, stays up, stronger when they convert, tires the rival (30 cards) | Large | 22D's card plumbing |
 | 22F | Done 2026-12-13. Coach upgrades: removed Huddle Up and Option Fit Clinic; added Halftime Adjustments, Go-For-It Coach, Next Man Up, Deep Rotation, Multiple Looks, Identity Offense, Identity Defense (23 in all) | Medium | — |
-| 22G | Run-long items: better with every touchdown and grows each week played perks; the power and no-tire card upgrades in Plays & Schemes. Saved, so a schema bump and migration | Large | 22C, 22D |
+| 22G | Done 2026-12-13. Run-long items: Hot Hand (one game only) and Grows Each Week perks replaced Mesh Read and Green Dog; Power and No-Tire Upgrades (one item each, any play or call) in Plays & Schemes. Save format 14 | Large | — |
 
 The formal steps (what each must deliver) are in FUTURE_WORK.md. 22A is a small
 separate fix done first. 22D and 22F don't depend on each other or on 22B/22C, so they

@@ -13,6 +13,20 @@ bars: [energy.md](energy.md). Challenge: [kicks.md](kicks.md).
   [defense.md](defense.md#call-cycles-plan-step-22d)) come only from the shop.
 * The shop adds catalog cards or permanently removes a selected owned copy, keeping a
   four-card minimum per deck.
+* Card upgrades (plan step 22G, `football_card_upgrades.py`): a Power Upgrade gives
+  both of a copy's players +3 power (flat, before energy) whenever that copy is played
+  or is the call in force; a No-Tire Upgrade makes its players lose no bars then
+  ([energy.md](energy.md)). Any play or defense call can take them (the 22D/22E cycle
+  cards included), never a bonus or energy card; each copy takes each upgrade once and
+  may hold both. They belong to the exact copy (`FootballCardCopy.upgrades`, saved as a
+  third element of the copy's entry), so two copies of one card can differ, and a
+  removed copy takes its upgrades with it. The engine plays a hand's most upgraded copy
+  when only an action is named (`best_copy`).
+* An upgraded copy shows its marks under the band, everywhere it is drawn (hand,
+  active slot, Playbook, discard pile top and pile popup): a gold "+3" and three full
+  green pips for No-Tire. The hand tooltip and the Playbook inspect panel add one
+  sentence per upgrade. The rival's call upgrades are never shown
+  ([defense.md](defense.md)).
 * UI calls use copy IDs, two-point selections included.
 
 ## Hands

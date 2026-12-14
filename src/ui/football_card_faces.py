@@ -12,7 +12,7 @@ yards and clock), STOPS + the family, or a bonus card's clock. Small cards
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import pygame
 
@@ -60,7 +60,13 @@ from src.engine.football_decks import (
     FootballPlayDefinition,
     FootballSchemeDefinition,
 )
-from src.engine.football_enums import FootballBonusCardAction, FootballCardFamily, FootballPosition
+from src.engine.football_card_upgrades import CARD_UPGRADE_POWER
+from src.engine.football_enums import (
+    FootballBonusCardAction,
+    FootballCardFamily,
+    FootballCardUpgrade,
+    FootballPosition,
+)
 from src.engine.football_estimates import calculate_standardized_play_estimate
 from src.ui.football_card_tags import CardTag, plain_tag, tag_color
 from src.ui.football_match_events import bars_gained_text, bonus_effect
@@ -126,6 +132,8 @@ class CardFace:
     fill: pygame.Color = field(default_factory=lambda: pygame.Color(MATCH_PANEL_HIGH))
     band_short: str | None = None  # the band text when ``band_text`` can't fit
     tag: CardTag | None = None  # a plan step 22D card's situation tag, above the rows
+    # The copy's card upgrades (plan step 22G), as marks at the band's right end.
+    upgrades: tuple[FootballCardUpgrade, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -344,6 +352,62 @@ def band_label(text: str, width: int, icon: str | None = None, short: str | None
     return plain_font(NARROW_HEIGHT), labels[-1], False
 
 
+# -- card upgrade marks (plan step 22G) ------------------------------------------------
+
+UPGRADE_MARK_GAP = 3
+UPGRADE_ROW_HEIGHT = 16  # the marks' row, just under the band
+
+
+def _power_mark_text() -> str:
+    return f"+{CARD_UPGRADE_POWER:g}"
+
+
+def _mark_width(upgrade: FootballCardUpgrade) -> int:
+    if upgrade is FootballCardUpgrade.POWER:
+        return plain_font(TEXT_11).size(_power_mark_text())[0] + 8
+    return 3 * 4 + 2 * 2 + 8  # three full pips
+
+
+def upgrade_marks_width(upgrades: tuple[FootballCardUpgrade, ...]) -> int:
+    """The marks' total width (0 without upgrades)."""
+    if not upgrades:
+        return 0
+    return sum(_mark_width(upgrade) for upgrade in upgrades) + UPGRADE_MARK_GAP * (len(upgrades) - 1)
+
+
+def draw_upgrade_marks(
+    surface: pygame.Surface, row: pygame.Rect, upgrades: tuple[FootballCardUpgrade, ...],
+) -> list[pygame.Rect]:
+    """The copy's upgrade marks, centred in ``row`` (just under a card's band): a
+    gold "+3" for a Power Upgrade, three full green pips for a No-Tire Upgrade (its
+    players' energy stays full). Returns each mark's rect."""
+    height = max(10, min(14, row.height - 2))
+    left = row.centerx - upgrade_marks_width(upgrades) // 2
+    rects = []
+    for upgrade in upgrades:
+        mark = pygame.Rect(left, row.centery - height // 2, _mark_width(upgrade), height)
+        pixel.rect(surface, MATCH_INK, mark, border_radius=RADIUS_6)
+        if upgrade is FootballCardUpgrade.POWER:
+            blit_text(surface, plain_font(TEXT_11), _power_mark_text(), MATCH_GOLD, mark.inflate(2, 2),
+                      center=mark.center)
+        else:
+            for index in range(3):
+                pixel.rect(surface, FRESH_GREEN,
+                           pygame.Rect(mark.left + 4 + index * 6, mark.top + 3, 4, height - 6))
+        rects.append(mark)
+        left = mark.right + UPGRADE_MARK_GAP
+    return rects
+
+
+def upgrade_sentences(upgrades: tuple[FootballCardUpgrade, ...]) -> tuple[str, ...]:
+    """One plain sentence per card upgrade, for tooltips and inspect panels."""
+    sentences = {
+        FootballCardUpgrade.POWER: f"Power Upgrade: both its players get +{CARD_UPGRADE_POWER:g} power.",
+        FootballCardUpgrade.NO_TIRE: "No-Tire Upgrade: its players lose no bars.",
+    }
+    return tuple(sentences[upgrade] for upgrade in upgrades)
+
+
 def draw_band(
     surface: pygame.Surface, band: pygame.Rect, text: str, color, icon: str | None = None,
     short: str | None = None, fit_width: int | None = None,
@@ -454,6 +518,10 @@ def draw_card_face(
 
     # Name (and the family when the name doesn't say it) between the band and rows.
     name_top = rect.top + thick + BAND_HEIGHT - 2  # just under the band, selected or not
+    if face.upgrades:  # a copy's card upgrades: their marks' row comes first
+        draw_upgrade_marks(surface, pygame.Rect(inner.left, name_top, inner.width, UPGRADE_ROW_HEIGHT),
+                           face.upgrades)
+        name_top += UPGRADE_ROW_HEIGHT
     name_area = pygame.Rect(0, name_top, rect.width - 2 * thick, max(10, middle.top - name_top - 1))
     name_area.centerx = rect.centerx
     # A cycle card's tag sits just above the rows; the name keeps the rest.
@@ -570,6 +638,11 @@ def draw_shop_card(
                              SHOP_CHIP_HEIGHT)
         name_area = pygame.Rect(inner.left, band.bottom + 2, inner.width,
                                 middle.top - 2 - band.bottom - 2)
+        if face.upgrades:  # a copy's card upgrades: their marks' row comes first
+            draw_upgrade_marks(surface, pygame.Rect(inner.left, name_area.top, inner.width,
+                                                    UPGRADE_ROW_HEIGHT), face.upgrades)
+            name_area.top += UPGRADE_ROW_HEIGHT
+            name_area.height -= UPGRADE_ROW_HEIGHT
         tags = tag_lines(face.tag, inner.width)
         if tags:  # a cycle card's tag just above the chips
             tag_bottom = name_area.bottom
@@ -815,7 +888,20 @@ def bonus_face(definition: FootballBonusCardDefinition) -> CardFace:
     )
 
 
-def service_face(service_line: str) -> CardFace:
+def service_face(service_line: str, upgrade: FootballCardUpgrade | None = None) -> CardFace:
+    """Remove One Card, or a card upgrade (plan step 22G) when ``upgrade`` is given."""
+    if upgrade is FootballCardUpgrade.POWER:
+        return CardFace(
+            band_text="SERVICE", band_color=PLAY_LINE_OTHER, name="POWER UPGRADE",
+            body=f"One play or defense call: both its players +{CARD_UPGRADE_POWER:g} power.",
+            single=(_power_mark_text(), service_line, MATCH_GOLD),
+        )
+    if upgrade is FootballCardUpgrade.NO_TIRE:
+        return CardFace(
+            band_text="SERVICE", band_color=PLAY_LINE_OTHER, name="NO-TIRE UPGRADE",
+            body="One play or defense call: its players lose no bars.",
+            single=("NO TIRE", service_line, FRESH_GREEN),
+        )
     return CardFace(
         band_text="SERVICE",
         band_color=PLAY_LINE_OTHER,
@@ -825,10 +911,14 @@ def service_face(service_line: str) -> CardFace:
     )
 
 
-def shop_face(definition: CardDefinition, service_line: str = "PICK ANY COPY") -> CardFace:
-    """The shop / Playbook face: no energy outside a match."""
+def shop_face(
+    definition: CardDefinition, service_line: str = "PICK ANY COPY",
+    service: FootballCardUpgrade | None = None,
+) -> CardFace:
+    """The shop / Playbook face: no energy outside a match. With no definition, a
+    service: Remove One Card, or the card upgrade ``service``."""
     if definition is None:
-        return service_face(service_line)
+        return service_face(service_line, service)
     if isinstance(definition, FootballBonusCardDefinition):
         return bonus_face(definition)
     if isinstance(definition, FootballPlayDefinition):
@@ -856,10 +946,15 @@ def draw_play_card_face(
     bottom_gap: int,
     service_line: str = "PICK ANY COPY",
     selected: bool = False,
+    upgrades: tuple[FootballCardUpgrade, ...] = (),
+    service: FootballCardUpgrade | None = None,
 ) -> pygame.Rect:
     """The shop / Playbook card above a ``bottom_gap`` footer strip; returns the
-    inner rect."""
-    face = shop_face(definition, service_line)
+    inner rect. ``upgrades`` marks an owned copy's card upgrades (Playbook);
+    ``service`` names the card-upgrade service on a definition-less card."""
+    face = shop_face(definition, service_line, service)
+    if upgrades:
+        face = replace(face, upgrades=upgrades)
     draw_shop_card(surface, rect, face, edge=rarity_color(rarity), selected=selected, bottom_gap=bottom_gap)
     return rect.inflate(-12, 0)
 
@@ -880,8 +975,13 @@ def card_identity(card_id: str, offensive: bool) -> tuple[str, str, pygame.Color
     return scheme.name, "DEFENSE", family_color(scheme.family), codes
 
 
-def definition_identity(definition: CardDefinition) -> tuple[str, str, pygame.Color, str]:
+def definition_identity(
+    definition: CardDefinition, service: FootballCardUpgrade | None = None,
+) -> tuple[str, str, pygame.Color, str]:
     if definition is None:
+        if service is not None:
+            name = "Power Upgrade" if service is FootballCardUpgrade.POWER else "No-Tire Upgrade"
+            return name, "SERVICE", PLAY_LINE_OTHER, ""
         return "Remove 1 Card", "SERVICE", PLAY_LINE_OTHER, ""
     if isinstance(definition, FootballBonusCardDefinition):
         return definition.name, "BONUS", MATCH_GOLD, ""
@@ -893,14 +993,19 @@ def definition_identity(definition: CardDefinition) -> tuple[str, str, pygame.Co
 
 def draw_identity_tile(
     surface: pygame.Surface, rect: pygame.Rect, identity: tuple[str, str, pygame.Color, str],
+    upgrades: tuple[FootballCardUpgrade, ...] = (),
 ) -> None:
     """A tile in place of the old artwork (inspect panels, popups): the band and the
-    positions big ("QB · OL"), or BONUS / SERVICE."""
+    positions big ("QB · OL"), or BONUS / SERVICE, with a copy's upgrade marks."""
     _name, band_text, band_color, codes = identity
     pixel.rect(surface, MATCH_PANEL_DEEP, rect, border_radius=RADIUS_7)
     band = pygame.Rect(rect.left, rect.top, rect.width, min(20, rect.height // 3))
     draw_band(surface, band, band_text, band_color)
-    body = pygame.Rect(rect.left, band.bottom, rect.width, rect.bottom - band.bottom)
+    top = band.bottom
+    if upgrades:
+        draw_upgrade_marks(surface, pygame.Rect(rect.left, top + 2, rect.width, UPGRADE_ROW_HEIGHT), upgrades)
+        top += UPGRADE_ROW_HEIGHT + 2
+    body = pygame.Rect(rect.left, top, rect.width, rect.bottom - top)
     text = codes or band_text
     font = fitting_font(text, body.width - 8, TEXT_16)
     blit_text(surface, font, text, MATCH_TEXT if codes else band_color, body, center=body.center)
@@ -909,8 +1014,10 @@ def draw_identity_tile(
 def draw_mini_face(
     surface: pygame.Surface, rect: pygame.Rect, identity: tuple[str, str, pygame.Color, str],
     *, edge: pygame.Color = MATCH_PANEL_EDGE, border: int = 2,
+    upgrades: tuple[FootballCardUpgrade, ...] = (),
 ) -> None:
-    """A small card (deck / discard pile top, pile list): band, positions, name."""
+    """A small card (deck / discard pile top, pile list): band, positions, name, and
+    a copy's upgrade marks."""
     name, band_text, band_color, codes = identity
     fill = CARD_BONUS_FILL if band_text == "BONUS" else MATCH_PANEL_HIGH
     pixel.shadow(surface, rect, 2)
@@ -918,9 +1025,13 @@ def draw_mini_face(
     inset = border + pixel.DOT
     band = pygame.Rect(rect.left + inset, rect.top + inset, rect.width - 2 * inset, 18)
     draw_band(surface, band, band_text, band_color)
+    top = band.bottom
+    if upgrades:
+        draw_upgrade_marks(surface, pygame.Rect(band.left, top + 1, band.width, UPGRADE_ROW_HEIGHT), upgrades)
+        top += UPGRADE_ROW_HEIGHT + 1
     name_font, name_lines, step = fit_name(name.upper(), rect.width - 8, rect.height // 2, (TEXT_11,))
     name_height = len(name_lines) * step
-    middle = pygame.Rect(rect.left, band.bottom, rect.width, rect.bottom - 5 - name_height - band.bottom)
+    middle = pygame.Rect(rect.left, top, rect.width, rect.bottom - 5 - name_height - top)
     if codes:
         font = fitting_font(codes, rect.width - 8, TEXT_16)
         blit_text(surface, font, codes, MATCH_TEXT, middle, center=middle.center)

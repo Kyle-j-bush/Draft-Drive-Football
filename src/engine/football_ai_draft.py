@@ -26,7 +26,6 @@ _F, _K = FootballCardFamily, FootballPlayerPerkKind
 # treated as mattering in each family its owner contributes to, except those in
 # _PERK_FAMILIES.
 _PERK_TRIGGER_FAMILY = {
-    _K.MESH_READ: _F.TOSS_RUN,
     _K.ORBIT_BREAKAWAY: _F.SCREEN_PASS,
     _K.OUTLET_REPEAT: _F.SCREEN_PASS,
     _K.DOWNHILL: _F.INSIDE_RUN,

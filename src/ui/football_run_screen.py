@@ -432,7 +432,7 @@ class FootballRunScreen(RunMatchMixin, Screen):
                     self.theme, self._small_font, self._label_font, self.shop_review,
                     self._leave_shop_review,
                     lambda copy_id: self._submit(
-                        lambda: self._require_controller().remove_owned_card(copy_id)
+                        lambda: self._require_controller().pick_owned_card(copy_id)
                     ),
                     error=self.last_error,
                 )
@@ -667,11 +667,12 @@ class FootballRunScreen(RunMatchMixin, Screen):
         return self.buttons[index]
 
     def _purchase_shop_card(
-        self, section: FootballShopSection, card_id: str | int, is_removal: bool,
+        self, section: FootballShopSection, card_id: str | int, is_card_pick: bool,
     ) -> None:
         self._submit(lambda: self._require_controller().buy_shop_card(section, card_id))
         shop = self._current_state().shop
-        if is_removal and shop is not None and shop.pending_removal is not None:
+        # Remove One Card or a card upgrade: pick the copy in the Playbook.
+        if is_card_pick and shop is not None and shop.pending_removal is not None:
             self.shop_review.open_playbook()
 
     def _submit(self, action: Callable[[], object]) -> None:

@@ -310,7 +310,7 @@ def _rejoin(lines: list[str]) -> str:
     return text
 
 
-MINI_SIZES = ((79, 108), (108, 160), (112, 166))  # a pile top; Green Dog and Read Keys cards
+MINI_SIZES = ((79, 108), (108, 160), (112, 166))  # a pile top; Read Keys cards
 
 
 def _mini_cards():

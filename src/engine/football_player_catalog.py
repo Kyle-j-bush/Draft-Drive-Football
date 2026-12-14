@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from math import ceil, floor, isfinite
 from types import MappingProxyType
@@ -209,7 +209,7 @@ _SPECIALIST_BASE_STATS: Mapping[str, tuple[int, int, int]] = MappingProxyType({
     "lb_cb_nickel_rover": (51, 8, 58),
     "lb_cb_hook_curl_reader": (50, 7, 56),
     "lb_s_robber_backer": (53, 11, 56),
-    "lb_s_green_dog_blitzer": (58, 15, 50),
+    "lb_s_green_dog_blitzer": (47, 8, 56),  # about 6 below the other LBs; it grows
     "cb_dline_edge_corner": (52, 8, 56),
     "cb_dline_force_corner": (47, 6, 58),  # about 6 below the other CBs
     "cb_lb_nickel_matcher": (53, 9, 55),
@@ -244,7 +244,7 @@ _STATS, _CARDS, _YARDS, _TURNOVERS = (
 
 # Values are the approved starting numbers (docs/player-perks-proposal.md §3).
 _SPECIALISTS = (
-    _specialist("qb_rb_mesh_reader", _QB, "Mesh Reader", _K.MESH_READ, "Mesh Read", _DRIVE, _CARDS, cards=1, yards=4),
+    _specialist("qb_rb_mesh_reader", _QB, "Hot Hand QB", _K.HOT_HAND, "Hot Hand", _EVERY, _STATS, power=2),
     _specialist("qb_rb_option_ledger", _QB, "Option Ledger", _K.OPTION_LEDGER, "Option Ledger", _GAME, _CARDS, families=4, cards=2),
     _specialist("qb_wr_boundary_captain", _QB, "Boundary Captain", _K.HURRY_UP_CAPTAIN, "Hurry-Up Captain", _EVERY, _YARDS, window_seconds=180, seconds=8),
     _specialist("qb_wr_vertical_architect", _QB, "Slow Starter", _K.WAKES_UP_LATE, "Wakes Up Late", _EVERY, _STATS, penalty=3, power=5),
@@ -279,7 +279,7 @@ _SPECIALISTS = (
     _specialist("lb_cb_nickel_rover", _LB, "Nickel Rover", _K.HOLD_THE_LINE, "Hold the Line", _HALF, _YARDS, margin=2, short=0.5),
     _specialist("lb_cb_hook_curl_reader", _LB, "Hook-Curl Reader", _K.READ_KEYS, "Read Keys", _EVERY, _CARDS),
     _specialist("lb_s_robber_backer", _LB, "Robber Backer", _K.SHORT_FIELD, "Short Field", _EVERY, _YARDS, yards=5),
-    _specialist("lb_s_green_dog_blitzer", _LB, "Green-Dog Blitzer", _K.GREEN_DOG, "Green Dog", _GAME, _CARDS),
+    _specialist("lb_s_green_dog_blitzer", _LB, "Late Bloomer", _K.GROWS_EACH_WEEK, "Grows Each Week", _EVERY, _STATS, power=1),
     _specialist("cb_dline_edge_corner", _CB, "Edge Corner", _K.KEEP_IT_INBOUNDS, "Keep It Inbounds", _EVERY, _YARDS, seconds=6),
     _specialist("cb_dline_force_corner", _CB, "Coaching Corner", _K.SIDELINE_HELP, "Sideline Help", _EVERY, _STATS, power=3),
     _specialist("cb_lb_nickel_matcher", _CB, "Nickel Matcher", _K.NICKEL_LOCK, "Nickel Lock", _EVERY, _STATS, power=8),
@@ -612,6 +612,31 @@ def player_from_type(
         stamina=player_type.base_stamina if stamina is None else stamina,
         player_type_id=player_type.type_id,
     )
+
+
+def grows_each_game(player: FootballPlayer) -> float:
+    """The power a player gains after each game it plays this run (Late Bloomer's
+    Grows Each Week, plan step 22G), or 0."""
+    if player.player_type_id is None:
+        return 0.0
+    perk = player_type_for_id(player.player_type_id).perk
+    if perk is None or perk.kind is not FootballPlayerPerkKind.GROWS_EACH_WEEK:
+        return 0.0
+    return perk.value("power")
+
+
+def player_growth(player: FootballPlayer) -> float:
+    """How much power a growing player has gained this run (already in its power)."""
+    return grows_each_game(player) * player.games_played
+
+
+def grown_after_game(player: FootballPlayer) -> FootballPlayer:
+    """The player after one more game for the team: a growing player gains its
+    perk's power for good and counts the game; anyone else is unchanged."""
+    gain = grows_each_game(player)
+    if not gain:
+        return player
+    return replace(player, power=player.power + gain, games_played=player.games_played + 1)
 
 
 def player_contribution_modifier(coach_modifier: float) -> float:

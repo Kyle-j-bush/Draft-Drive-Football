@@ -418,9 +418,14 @@ def bonus_inspect(definition: FootballBonusCardDefinition, rarity: object | None
 
 def removal_inspect(card: FootballShopCard, reason: str | None,
                     art: ArtPainter | None = None) -> InspectContent:
-    rows = [("Service", card.description),
-            ("How it works", "Pay to open your Playbook, then pick the exact copy to remove. "
-                             "Each deck keeps at least 4 cards.")]
+    """Remove One Card, or a card upgrade (plan step 22G): both pick one owned copy."""
+    if card.card_upgrade is not None:
+        how = ("Buy it to open your Playbook, then pick the exact copy to upgrade "
+               "(any play or defense call). AP is spent when you pick; cancel to keep it.")
+    else:
+        how = ("Pay to open your Playbook, then pick the exact copy to remove. "
+               "Each deck keeps at least 4 cards.")
+    rows = [("Service", card.description), ("How it works", how)]
     if reason:
         rows.append(("Unavailable", reason))
     return InspectContent(card.name, card.rarity, card.cost, tuple(rows), art, tag="Shop service")

@@ -82,7 +82,7 @@ Folders: `src/engine/` (game rules, no pygame), `src/ui/` (pygame screens),
 
 - **Models:** [football_enums.py](src/engine/football_enums.py) (enums, families), [football.py](src/engine/football.py) (cards, events, match
   state), [football_roster.py](src/engine/football_roster.py), [football_match_save.py](src/engine/football_match_save.py). Tests: [test_football_models.py](tests/test_football_models.py).
-- **Simulator core:** [football_simulator.py](src/engine/football_simulator.py) (`FootballMatchSimulator`: calls, Green Dog,
+- **Simulator core:** [football_simulator.py](src/engine/football_simulator.py) (`FootballMatchSimulator`: calls,
   period boundaries; mixins below). Tests: [test_football_simulator.py](tests/test_football_simulator.py).
 - **Snaps:** [football_play_resolution.py](src/engine/football_play_resolution.py) (`resolve_offensive_play`), [football_rules.py](src/engine/football_rules.py)
   (`FAMILY_PROFILES`, constants). Tests: [test_play_rebalance.py](tests/test_play_rebalance.py), [test_strategy_swings.py](tests/test_strategy_swings.py).
@@ -97,6 +97,8 @@ Folders: `src/engine/` (game rules, no pygame), `src/ui/` (pygame screens),
   (tooltip, Depth Chart row). Tests: [test_tired_players.py](tests/test_tired_players.py), [test_energy_cards.py](tests/test_energy_cards.py).
 - **Cards and hands:** [football_decks.py](src/engine/football_decks.py) (catalogs, starter decks), [football_hands.py](src/engine/football_hands.py)
   (`HandsMixin`). Tests: [test_football_decks.py](tests/test_football_decks.py), [test_football_play_catalog.py](tests/test_football_play_catalog.py).
+- **Card upgrades:** [football_card_upgrades.py](src/engine/football_card_upgrades.py) (Power / No-Tire on one copy,
+  `best_copy`, `active_call_copy`); bought via `FootballShop.upgrade_owned_card`. Tests: [test_plan_22g.py](tests/test_plan_22g.py).
 - **Bonus cards and Challenge:** [football_bonus_cards.py](src/engine/football_bonus_cards.py) (`BonusCardsMixin`,
   `resolve_bonus_card`), `used_bonus_copies`. Tests: [test_football_bonus_cards.py](tests/test_football_bonus_cards.py),
   [test_bonus_card_half_limit.py](tests/test_bonus_card_half_limit.py), [test_bonus_only_hand.py](tests/test_bonus_only_hand.py), [test_kick_challenge.py](tests/test_kick_challenge.py).

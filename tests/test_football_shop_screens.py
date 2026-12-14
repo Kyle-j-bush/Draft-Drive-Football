@@ -1205,6 +1205,43 @@ def test_review_escape_cancels_pending_removal_without_spending_ap(tmp_path: Pat
     assert desktop.run_screen.shop_review.mode is None and not desktop.run_screen.pause.is_open
 
 
+@pytest.mark.parametrize("upgrade_id", ("power-upgrade", "no-tire-upgrade"))
+def test_playbook_upgrade_pick_marks_the_copy_and_can_be_cancelled(tmp_path: Path, upgrade_id) -> None:
+    """Plan step 22G: a card upgrade opens the Playbook in UPGRADE MODE, as Remove One
+    Card does; only plays and defense calls can take it, and the picked copy shows
+    its mark. Esc cancels without spending AP."""
+    upgrade = next(card for card in PLAYS if card.card_id == upgrade_id)
+    desktop = _new_desktop_with_removal_offer(tmp_path)
+    _draft_to_shop(desktop)
+    controller = desktop.football_controller
+    controller._shop._offers[FootballShopSection.PLAYS_SCHEMES][0] = upgrade
+    controller._shop._remaining_ap = 12
+    desktop.run_screen.state = controller.state
+    before = controller.state.shop
+    card = next(b for b in _cards(desktop) if b.card_id == upgrade_id)
+    _click(desktop, card.hit_rect.center)
+    assert desktop.run_screen.shop_review.mode == "playbook"
+    assert controller.state.shop.pending_removal is upgrade
+    assert any("UPGRADE MODE" in text for text, _r, _c in _texts(desktop))
+    _key(desktop, pygame.K_ESCAPE)
+    after = controller.state.shop
+    assert after.pending_removal is None and after.remaining_ap == before.remaining_ap
+
+    card = next(b for b in _cards(desktop) if b.card_id == upgrade_id)
+    _click(desktop, card.hit_rect.center)
+    _draw(desktop)
+    picks = [b for b in desktop.run_screen.buttons if b.label == "UPGRADE"]
+    assert picks and all(b.removable for b in picks)
+    target = picks[0]
+    _click(desktop, target.hit_rect.center)
+    shop = controller.state.shop
+    assert shop.pending_removal is None
+    assert shop.remaining_ap == before.remaining_ap - upgrade.cost
+    owned = {c.copy_id: c for c in shop.offensive_deck + shop.defensive_deck}
+    assert owned[target.copy_id].upgrades == (upgrade.card_upgrade,)
+    assert sum(bool(c.upgrades) for c in owned.values()) == 1
+
+
 def test_next_game_card_names_the_opponent_beside_the_ap_badge(tmp_path: Path) -> None:
     from src.engine.football_ai_teams import AI_TEAM_CATALOG
     from src.ui.football_ui_kit import plain_font

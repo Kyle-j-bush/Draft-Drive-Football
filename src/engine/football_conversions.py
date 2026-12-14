@@ -124,6 +124,7 @@ class ConversionsMixin:
                 play,
                 scheme=scheme,
                 is_conversion=True,
+                offense_copy=selected_card,
             )
             activations.extend(estimate.player_perks)
             gross_yards = max(

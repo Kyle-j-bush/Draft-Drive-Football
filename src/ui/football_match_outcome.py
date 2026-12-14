@@ -16,7 +16,7 @@ from src.engine.football_enums import (
     FootballTeamSide,
 )
 from src.engine.football_run_state import FootballGameControllerState, FootballHumanDecision
-from src.engine.football_decks import DEFENSIVE_SCHEME_CATALOG, OFFENSIVE_PLAY_CATALOG
+from src.engine.football_decks import OFFENSIVE_PLAY_CATALOG
 from src.engine.football_bonus_cards import bonus_card_required
 from src.engine.football_kicking import field_goal_distance_for_position
 from src.ui import pixel
@@ -80,7 +80,6 @@ class StripCallbacks:
     conversion: Callable[[FootballConversionAction, str | None], None]
     challenge: Callable[[bool], None]
     challenge_touchdown: Callable[[], None]
-    green_dog: Callable[[str | None], None] = lambda _copy_id: None
 
 
 def decision_actions(
@@ -136,35 +135,7 @@ def decision_actions(
             StripAction("CHALLENGE", lambda: callbacks.challenge(True), "strip-challenge"),
             StripAction("DECLINE", lambda: callbacks.challenge(False)),
         ]
-    if decision is FootballHumanDecision.GREEN_DOG:
-        return green_dog_actions(match, callbacks)
     return "", []
-
-
-GREEN_DOG_PROMPT = "GREEN DOG · SWAP?"
-GREEN_DOG_KEEP = "KEEP"
-
-
-def green_dog_actions(match, callbacks: StripCallbacks) -> tuple[str, list[StripAction]]:
-    """Keep the active scheme (primary) or swap in a hand scheme.
-
-    Two swap buttons at most keep the strip readable; every hand scheme is also
-    clickable in the hand and reachable with the number keys.
-    """
-    active = match.current_drive_defensive_scheme
-    deck = match.team_a_defense_deck
-    keep = f"{GREEN_DOG_KEEP} {DEFENSIVE_SCHEME_CATALOG[active.value].name.upper()}" if active else GREEN_DOG_KEEP
-    actions = [StripAction(keep, lambda: callbacks.green_dog(None), "strip-primary")]
-    seen: set[str] = set()
-    for card in deck.hand if deck is not None else ():
-        if card.card_id in seen or len(actions) >= 3:
-            continue
-        seen.add(card.card_id)
-        name = DEFENSIVE_SCHEME_CATALOG[card.card_id].name.upper()
-        actions.append(StripAction(
-            f"SWAP · {name}", lambda copy_id=card.copy_id: callbacks.green_dog(copy_id),
-        ))
-    return GREEN_DOG_PROMPT, actions
 
 
 def status_prompt(state: FootballGameControllerState) -> str:

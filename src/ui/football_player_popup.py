@@ -22,7 +22,7 @@ from src.ui import pixel
 from src.ui.coach_art import draw_coach_portrait
 from src.ui.football_coach_perks import modifier_text
 from src.ui.football_coach_upgrade_details import coach_upgrade_short_line
-from src.ui.football_depth_chart import _comparison, player_back_rows
+from src.ui.football_depth_chart import _comparison, growth_line, player_back_rows
 from src.ui.football_player_draft_view import _draft_percentage
 from src.ui.football_player_perks import POSITION_SHORT, limit_label, perk_card_line, perk_rules
 from src.ui.stat_text import format_power
@@ -208,6 +208,9 @@ def _right_column(surface: pygame.Surface, width: int, state: FootballGameContro
         y += 26
         y = _paragraph(surface, x, y, width, perk_card_line(perk), plain_font(TEXT_15)) + 2
         y = _paragraph(surface, x, y, width, perk_rules(perk), match_font(TEXT_14, False), MATCH_MUTED)
+        grown = growth_line(player)
+        if grown is not None:  # Late Bloomer (plan step 22G)
+            y = _paragraph(surface, x, y + 2, width, grown, plain_font(TEXT_15), MATCH_GOLD)
 
     y = _heading(surface, x, y + 10, width, "UPGRADES")
     rows = player_back_rows(state, position, False)

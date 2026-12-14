@@ -15,6 +15,7 @@ from src.engine.football_decks import (
 from src.engine.football_enums import (
     FootballBonusCardAction,
     FootballCardEffect,
+    FootballCardUpgrade,
     FootballCardFamily,
     FootballCoachUpgradeEffect,
     FootballCoachUpgradeKind,
@@ -29,8 +30,10 @@ from src.engine.football_player_catalog import (
     transfer_stats_in_range,
 )
 from src.engine.football_roster import FootballRoster
+from src.engine.football_card_upgrades import CARD_UPGRADE_NAMES, CARD_UPGRADE_POWER
 from src.engine.football_shop_models import (
     CARD_REMOVAL_COST,
+    CARD_UPGRADE_COSTS,
     FootballShopCard,
     FootballShopRarity,
     FootballShopSection,
@@ -122,6 +125,31 @@ def _play_scheme_catalog() -> tuple[FootballShopCard, ...]:
             is_removal=True,
         )
     )
+    for upgrade, card_id, rarity, description in (
+        (FootballCardUpgrade.POWER, "power-upgrade", FootballShopRarity.RARE,
+         "Rare shop-only service: choose one owned play or defense call. Whenever "
+         "that copy is played or is your call in force, both of its players get "
+         f"+{CARD_UPGRADE_POWER:g} power. Once per copy. Costs "
+         f"{CARD_UPGRADE_COSTS[FootballCardUpgrade.POWER]} AP."),
+        (FootballCardUpgrade.NO_TIRE, "no-tire-upgrade", FootballShopRarity.VERY_RARE,
+         "Very Rare shop-only service: choose one owned play or defense call. Its "
+         "players lose no energy bars when that copy is played, or while it is your "
+         "call in force. Once per copy. Costs "
+         f"{CARD_UPGRADE_COSTS[FootballCardUpgrade.NO_TIRE]} AP."),
+    ):
+        cards.append(
+            FootballShopCard(
+                card_id=card_id,
+                name=CARD_UPGRADE_NAMES[upgrade],
+                description=description,
+                section=FootballShopSection.PLAYS_SCHEMES,
+                rarity=rarity,
+                cost=CARD_UPGRADE_COSTS[upgrade],
+                eligible=lambda _roster: True,
+                effect=lambda roster: roster,
+                card_upgrade=upgrade,
+            )
+        )
     return tuple(cards)
 
 

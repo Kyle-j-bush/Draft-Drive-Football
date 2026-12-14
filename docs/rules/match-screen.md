@@ -31,7 +31,12 @@ Code: `src/ui/football_match_*.py`, `football_card_faces.py`. Spec for card face
   "ACTION" / "PASS"); a hand's STOPS boxes are all as tall as its longest family needs.
 * The shop's player-upgrade cards name the position in one size for every position:
   the biggest that keeps the longest (CORNERBACKS, LINEBACKERS) whole.
-* Small faces (piles, Read Keys, Green Dog) break names the same way as big ones.
+* Small faces (piles, Read Keys) break names the same way as big ones.
+* A copy's card upgrades (plan step 22G) show as marks in a row just under the band:
+  a gold "+3" (Power Upgrade) and three full green pips (No-Tire), on hand cards, the
+  active slot, Playbook cards, the discard pile top, and the pile popup's tiles; every
+  name and caption stays whole on the narrowest card. Only the human's own copies are
+  drawn, so a rival call's upgrades never show.
 * A cycle card's tag (`football_card_tags.py`: 3RD & 4TH DOWN, LAST 2:00, RED ZONE,
   WHEN BEHIND, 1ST 3 SNAPS; 22E: GROWS, REPEATS, STAYS UP, 1ST DOWNS, TIRES) sits at
   the bottom of the name area in `CARD_TAG_SIZE`, on hand, shop, and Playbook faces. In
@@ -90,8 +95,8 @@ Code: `src/ui/football_match_*.py`, `football_card_faces.py`. Spec for card face
 * The replay label counts only snaps and kicks. Hands, piles, and opponent counts are
   dimmed meanwhile, since they already show the post-replay decks.
 
-* The drive chart covers every event since the drive began (so Green Dog splits are
-  included) and stays until the human's next play.
+* The drive chart covers every event since the drive began (so an older save's Green
+  Dog splits are included) and stays until the human's next play.
 * Between a score and its automatic kickoff the screen shows a kickoff-pending view, not
   the placeholder drive the simulator records.
 * Play lines: run red, pass blue, other grey. The field shows only the human's own
@@ -119,7 +124,7 @@ Code: `src/ui/football_match_*.py`, `football_card_faces.py`. Spec for card face
   callout pill sits at the right of the detail row, else beside the headline. The
   detail uses the big pixel font when it fits, else the narrow one; the headline drops
   to the narrow font only when nothing else fits.
-* Decision buttons (Green Dog's KEEP / SWAP, fourth down, Challenge) stand full height
+* Decision buttons (fourth down, Challenge) stand full height
   at the right, with labels in the big font, then the narrow one; when even that
   leaves too little room, they shrink to the headline row's height and stand at its
   right, so the detail runs on under them. Their keys and clicks are unchanged.
@@ -140,8 +145,9 @@ Code: `src/ui/football_match_*.py`, `football_card_faces.py`. Spec for card face
 
 * A chip for every perk the human's roster carries, offense on the top row and defense
   below; limited perks have a status dot.
-* Momentum's chip shows its current bonus ("RB +3"); its status, the tooltip, and the
-  Depth Chart and player popup tag read "NOW +3" during a game.
+* Momentum's and Hot Hand's chips show the current bonus ("RB +3", "QB +4"); their
+  status, the tooltip, and the Depth Chart and player popup tag read "NOW +3" during a
+  game. A Late Bloomer's Depth Chart tag reads "GREW +N" in and out of a game.
 * Hover or focus shows a tooltip; click or Enter toggles a rules popup that takes keys and
   clicks until Esc, Enter, or a click outside closes it. It never makes a decision or
   advances a replay.

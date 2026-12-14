@@ -11,14 +11,12 @@ import random
 from dataclasses import replace
 from typing import Any
 
-from src.engine.football import FootballCardCopy, FootballMatchState, FootballPerkActivation
+from src.engine.football import FootballCardCopy, FootballMatchState
 from src.engine.football_enums import (
     DefensiveSchemeAction,
     FootballAwaitedAction,
     FootballCoinTossAction,
     FootballMatchStatus,
-    FootballPerkDecision,
-    FootballPlayerPerkKind,
     FootballTeamSide,
     OPENING_TOSS_CHOICES,
     OVERTIME_TOSS_CHOICES,
@@ -30,10 +28,6 @@ from src.engine.save_data import (
     optional,
     rng_from_data,
     rng_to_data,
-)
-from src.engine.football_perk_context import (
-    perk_history,
-    team_perks,
 )
 from src.engine.football_decks import (
     DEFENSIVE_SCHEME_CATALOG,
@@ -203,64 +197,6 @@ class FootballMatchSimulator(HandsMixin, BonusCardsMixin, KickingMixin, Conversi
         )
         return self.state
 
-    def _offer_green_dog(
-        self,
-        pre: FootballMatchState,
-        defensive_side: FootballTeamSide,
-        *,
-        converted: bool,
-        previous_period: int,
-    ) -> None:
-        """Green Dog (L6): after a rival 3rd/4th-down conversion, offer a scheme swap."""
-        state = self.state
-        if (
-            not converted
-            or state.status is not FootballMatchStatus.IN_PROGRESS
-            or state.period != previous_period
-            or state.game_clock_seconds <= 0
-            or state.awaited_action is not FootballAwaitedAction.OFFENSIVE_PLAY
-            or state.possession is not pre.possession
-            or FootballPlayerPerkKind.GREEN_DOG not in team_perks(state, defensive_side)
-            or perk_history(state).used(FootballPlayerPerkKind.GREEN_DOG, defensive_side, "game")
-            or not self._deck_for(defensive_side, offensive=False).hand
-        ):
-            return
-        self.state = replace(state, awaited_action=FootballAwaitedAction.GREEN_DOG_DECISION)
-
-    def resolve_green_dog(self, selection: str | DefensiveSchemeAction | None) -> FootballMatchState:
-        """Answer a Green Dog offer: a scheme card (copy id or action) to swap in, or None."""
-        self._require_action(FootballAwaitedAction.GREEN_DOG_DECISION)
-        defensive_side = _opponent(self.state.possession)
-        deck = self._deck_for(defensive_side, offensive=False)
-        resumed = replace(self.state, awaited_action=FootballAwaitedAction.OFFENSIVE_PLAY)
-        if selection is None:
-            self.state = _record_event(resumed, action=FootballPerkDecision.GREEN_DOG_DECLINE)
-            return self.state
-        if isinstance(selection, DefensiveSchemeAction):
-            card = next(
-                (card for card in deck.hand
-                 if DEFENSIVE_SCHEME_CATALOG[card.card_id].action is selection),
-                None,
-            )
-        elif isinstance(selection, str):
-            card = next((card for card in deck.hand if card.copy_id == selection), None)
-        else:
-            raise ValueError("Green Dog selection must be a scheme card, scheme, or None.")
-        if card is None:
-            raise ValueError("Green Dog can only swap in a scheme from the defense's hand.")
-        new_scheme = DEFENSIVE_SCHEME_CATALOG[card.card_id].action
-        self.state = _record_event(
-            replace(resumed, current_drive_defensive_scheme=new_scheme),
-            action=FootballPerkDecision.GREEN_DOG_SWAP,
-            card_id=card.card_id,
-            card_copy_id=card.copy_id,
-            perk_activations=(
-                FootballPerkActivation(FootballPlayerPerkKind.GREEN_DOG, defensive_side),
-            ),
-        )
-        self._cycle_played_card(defensive_side, offensive=False, card=card)
-        return self.state
-
     def _finish_play_action(
         self,
         state: FootballMatchState,
@@ -283,7 +219,6 @@ class FootballMatchSimulator(HandsMixin, BonusCardsMixin, KickingMixin, Conversi
                 FootballAwaitedAction.OFFENSIVE_PLAY,
                 FootballAwaitedAction.FOURTH_DOWN_DECISION,
                 FootballAwaitedAction.CONVERSION,
-                FootballAwaitedAction.GREEN_DOG_DECISION,
             )
         )
         has_immediate_challenge_prompt = (
